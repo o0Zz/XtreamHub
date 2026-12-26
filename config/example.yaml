@@ -58,6 +58,8 @@ http_client:
 http_proxy_server:
     credentials: [
       { username: "alice", password: "a-long-random-password", max_connections: 5 },
+      # Rights: enable: false refuses the user, expiration_date is the last day, groups limits what is seen (not set: all)
+      # { username: "kid", password: "another-password", max_connections: 1, enable: true, expiration_date: 2027-06-30, groups: [ "local_movies" ] },
     ]
     bind_addr: "0.0.0.0"
     bind_port: 8081
@@ -68,6 +70,15 @@ http_proxy_server:
     # max_auth_failures: 10
     # auth_lockout_seconds: 300
     # trusted_proxies: ["172.22.0.0/16"]
+
+# Web administration, on its own port. Keep it private (local network). Hash: python -m xtreamhub -hash-password
+# admin:
+#     bind_addr: "0.0.0.0"
+#     bind_port: 8082
+#     trusted_proxies: ["172.22.0.0/16"]
+#     users:
+#       - username: "admin"
+#         password_hash: "scrypt$..."
 
 xmltv_providers:
   - name: "xmltv_iptv1"

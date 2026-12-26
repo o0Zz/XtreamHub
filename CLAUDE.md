@@ -33,6 +33,9 @@ xtreamhub/
   config.py          YAML -> validated dataclasses (AppConfig). The only place that reads the raw YAML
   factory.py         config -> objects (filters, orders, groups, providers)
   app.py             Application: owns every object and its life cycle, handles the events
+  entryprovider.py   UserEntryProvider: the catalog, one more per distinct set of allowed groups
+  credentials.py     accounts of the players: enable, expiration date
+  admin/             web administration: server.py (JSON API), configfile.py (edits the YAML), sessions.py, static/ (plain HTML/CSS/JS)
   eventloop.py       the single thread that changes the published state
   catalog.py         pure functions: groups of media -> XTreamCode categories / EPG
   streams.py         LimitedStream (connection accounting)
@@ -60,6 +63,8 @@ config/example.yaml  the only tracked configuration, config/*.yaml is git-ignore
 - The event loop thread is the only one that calls `group.refresh()` and publishes the catalog and the EPG
   (`Application._on_events`). `refresh()` must never touch the network.
 - HTTP server threads only read what was published.
+- The web administration has its own HTTP threads. It reads the state from memory, edits `config.yaml`, applies the
+  users live (`Application.apply_users`) and restarts the process (`os.execv` in `__main__.py`) for the rest.
 - A player playing a `LiveMessageStream` gets one ffmpeg process and one updater thread, both end with the
   video. The session they show only reads provider state (`get_last_refresh_attempt`, `get_media_list`).
 - Shared lists are replaced, never modified in place: a reader holds the old or the new one.
@@ -89,13 +94,16 @@ config/example.yaml  the only tracked configuration, config/*.yaml is git-ignore
   `player_api.php` answers it in `server_info.version`. Release: tag the submodule (`git tag 1.2.0`). Docker
   build: the `XTREAMCODESERVER_VERSION` build argument, else `.git/modules/xtreamcodeserver` (local folder only),
   else `0.0.0` (a build from a git URL has no `.git`).
+- `config.yaml` is the only source of truth, no database. The administration writes it with `ruamel.yaml` (comments kept),
+  everything else reads it with PyYAML. A new option goes in `config.py`, then in `admin/configfile.py` (allowed keys)
+  and in `FIELDS` of `admin/static/app.js`.
+- The administration never answers a secret (`SECRET` stands for it), and its page sets text only, never HTML.
 
 ## Known limits
 
 - xtreamcode provider with `method: api` does not load series (needs one request per serie), use `m3u`.
 - TLS and proxy settings of `http_client` apply to the background requests, not to the streams (the library
   opens them itself).
-- The library blocks in `XTreamCodeServer.stop()` when it is called before the server thread is listening.
 - c411 provider: with `download: true` playing a media sends its torrent to qBittorrent (`downloads.py`,
   `utils/qbittorrent.py`) and shows the result in a LiveMessageStream; without, the stream redirects to the
   page of the torrent. No download progress yet. The .torrent comes from the Torznab link (`api?t=get`, key in

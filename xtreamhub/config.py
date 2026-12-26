@@ -9,6 +9,8 @@ from dataclasses import dataclass, field
 
 import yaml
 
+from .utils.passwordhash import is_password_hash
+
 MEDIA_PROVIDER_TYPES = ("m3u", "filesystem", "xtreamcode", "c411")
 XMLTV_PROVIDER_TYPES = ("xtreamcode",)
 XTREAMCODE_METHODS = ("m3u", "api")
@@ -83,6 +85,9 @@ class CredentialConfig:
     username: str
     password: str
     max_connections: int = 5
+    enable: bool = True
+    expiration_date: datetime.date | None = None  # Last day the account works, in the timezone of the global section
+    groups: tuple[str, ...] | None = None         # Groups this user sees, None: all of them
 
 
 @dataclass(frozen=True)
@@ -161,6 +166,21 @@ class QBittorrentConfig:
 
 
 @dataclass(frozen=True)
+class AdminUserConfig:
+    username: str
+    password_hash: str   # See admin/auth.py
+
+
+@dataclass(frozen=True)
+class AdminConfig:
+    """The web administration, on its own port."""
+    users: tuple[AdminUserConfig, ...]
+    bind_addr: str = "0.0.0.0"
+    bind_port: int = 8082
+    trusted_proxies: tuple = ()
+
+
+@dataclass(frozen=True)
 class AppConfig:
     global_: GlobalConfig
     server: ServerConfig
@@ -171,6 +191,7 @@ class AppConfig:
     tmdb: TmdbConfig | None = None
     qbittorrent: QBittorrentConfig | None = None
     logger: dict | None = None
+    admin: AdminConfig | None = None
 
 
 def make_timezone(offset_seconds: int) -> datetime.timezone:
@@ -360,18 +381,64 @@ def _parse_xmltv_provider(section: _Section) -> XmltvProviderConfig:
     )
 
 
-def _parse_server(section: _Section) -> ServerConfig:
+def _parse_date(section: _Section, key: str) -> datetime.date | None:
+    """YAML reads an unquoted 2027-06-30 as a date, a quoted one as a string: both are accepted."""
+    value = section.data.get(key)
+    if value is None or (isinstance(value, datetime.date) and not isinstance(value, datetime.datetime)):
+        return value
+    try:
+        return datetime.date.fromisoformat(value)
+    except (TypeError, ValueError):
+        raise ConfigError(f"{section.path}.{key}: expected a date like 2027-06-30, got {value!r}") from None
+
+
+def _parse_user_groups(section: _Section, group_names) -> tuple[str, ...] | None:
+    if not section.has("groups"):
+        return None
+    groups = section.list_of("groups", str)
+    for index, name in enumerate(groups):
+        if name not in group_names:
+            raise ConfigError(f"{section.path}.groups[{index}]: unknown group {name!r}")
+    return groups
+
+
+def _parse_admin(section: _Section | None) -> AdminConfig | None:
+    if section is None:
+        return None
+    users = tuple(AdminUserConfig(username=user.get("username", str), password_hash=user.get("password_hash", str))
+                  for user in section.sections("users", required=True))
+    if not users:
+        raise ConfigError(f"{section.path}.users: at least one account is required")
+    for index, user in enumerate(users):
+        if not is_password_hash(user.password_hash):
+            raise ConfigError(f"{section.path}.users[{index}].password_hash: not a hash printed by 'python -m xtreamhub -hash-password'")
+    return AdminConfig(
+        users=users,
+        bind_addr=section.get("bind_addr", str, default="0.0.0.0"),
+        bind_port=section.get("bind_port", int, default=8082),
+        trusted_proxies=section.list_of("trusted_proxies", str),
+    )
+
+
+def _parse_server(section: _Section, group_names=()) -> ServerConfig:
     credentials = tuple(
         CredentialConfig(
             # YAML reads an all-digit username or password as a number: accept it
             username=str(credential.get("username", (str, int))),
             password=str(credential.get("password", (str, int))),
             max_connections=credential.get("max_connections", int, default=5),
+            enable=credential.get("enable", bool, default=True),
+            expiration_date=_parse_date(credential, "expiration_date"),
+            groups=_parse_user_groups(credential, group_names),
         )
         for credential in section.sections("credentials", required=True)
     )
     if not credentials:
         raise ConfigError(f"{section.path}.credentials: at least one account is required")
+    usernames = [credential.username for credential in credentials]
+    for username in usernames:
+        if usernames.count(username) > 1:
+            raise ConfigError(f"{section.path}.credentials: duplicated username {username!r}")
 
     return ServerConfig(
         credentials=credentials,
@@ -449,16 +516,19 @@ def parse_config(data) -> AppConfig:
         if provider.download and qbittorrent is None:
             raise ConfigError(f"media_providers[{index}].download: needs the qbittorrent section")
 
+    groups = _unique([_parse_group(section, provider_names) for section in root.sections("groups", required=True)], "groups")
+
     return AppConfig(
         global_=global_config,
-        server=_parse_server(root.section("http_proxy_server")),
+        server=_parse_server(root.section("http_proxy_server"), {group.name for group in groups}),
         http_client=http_client,
         media_providers=media_providers,
-        groups=_unique([_parse_group(section, provider_names) for section in root.sections("groups", required=True)], "groups"),
+        groups=groups,
         xmltv_providers=_unique([_parse_xmltv_provider(section) for section in root.sections("xmltv_providers")], "xmltv_providers"),
         tmdb=tmdb,
         qbittorrent=qbittorrent,
         logger=root.data.get("logger"),
+        admin=_parse_admin(root.section("admin", default=None)),
     )
 
 

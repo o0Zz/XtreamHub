@@ -120,7 +120,6 @@ def test_dump(application, caplog):
 def test_start_stop(application):
     application.start()
     try:
-        # The library blocks in stop() when it is called before the server thread is listening
         deadline = time.monotonic() + 10
         while application.m_server.m_http_server is None and time.monotonic() < deadline:
             time.sleep(0.01)

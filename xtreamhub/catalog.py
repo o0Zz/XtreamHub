@@ -110,17 +110,21 @@ def _category_id(name: str, category_type, types_by_name: dict):
     return zlib.crc32(f"{name}#{category_type}".encode()) & XTREAMCODE_ID_MAX_VALUE
 
 
-def build_categories(groups) -> tuple[dict, int]:
+def build_categories(groups, all_groups=None) -> tuple[dict, int]:
     """Build the categories published by the server.
 
     groups: iterable of objects with get_category_name() and get_media_list().
+    all_groups: every group of the application when `groups` is only what some users see: a category then has the
+    same id for everybody.
     Returns (categories by id, count of media published).
     """
     # Snapshot: groups can be refreshed by another thread while the catalog is built
     medias = [(group, media) for group in groups for media in group.get_media_list()]
 
+    named_medias = medias if all_groups is None else [(group, media) for group in all_groups for media in group.get_media_list()]
+
     types_by_name = {}
-    for group, media in medias:
+    for group, media in named_medias:
         category_type = _XTREAMCODE_TYPE.get(media.get_type())
         category_name = _category_name(group, media)
         if category_type is not None and category_name:

@@ -9,19 +9,21 @@ Threading model
   (see _on_events), so these never run concurrently.
 - the HTTP server threads only read what was published.
 """
+import dataclasses
 import logging
+import time
 import urllib.parse
 from dataclasses import dataclass
 
-from xtreamcodeserver.providers.inmemory.entry_provider import XTreamCodeEntryMemoryProvider
 from xtreamcodeserver.providers.inmemory.epg_provider import XTreamCodeEPGMemoryProvider
 from xtreamcodeserver.providers.inmemory.proxy_registry import XTreamCodeProxyMemoryRegistry
 
-from xtreamcodeserver import XTreamCodeCredentials, XTreamCodeServer
+from xtreamcodeserver import XTreamCodeServer
 
 from . import catalog, factory
-from .config import AppConfig
+from .config import AppConfig, CredentialConfig
 from .credentials import ExpiringCredentialsProvider
+from .entryprovider import UserEntryProvider
 from .eventloop import EventLoop
 from .groups.channels import ChannelGroup
 from .livemessage import LiveMessageStream
@@ -53,6 +55,11 @@ class GroupChanged:
     group: object
 
 
+@dataclass(frozen=True)
+class UsersChanged:
+    pass
+
+
 class Application:
     def __init__(self, config: AppConfig):
         self.m_config = config
@@ -71,12 +78,11 @@ class Application:
         self.m_cache = SqliteDict(config.global_.cache_db, tablename="metadata", autocommit=True, journal_mode='WAL',
                                   cache_expiration_seconds=config.global_.cache_expiration_seconds)
 
-        self.m_credentials_provider = ExpiringCredentialsProvider()
-        for credentials in config.server.credentials:
-            self.m_credentials_provider.add_or_update_credentials(
-                XTreamCodeCredentials(credentials.username, credentials.password, max_connections=credentials.max_connections, desactive_on_expiration=False))
+        self.m_credentials_provider = ExpiringCredentialsProvider(config.global_.timezone)
+        self.m_credentials_provider.set_users(config.server.credentials)
 
-        self.m_entry_provider = XTreamCodeEntryMemoryProvider()
+        self.m_entry_provider = UserEntryProvider()
+        self.m_entry_provider.set_users(config.server.credentials)
         self.m_epg_provider = XTreamCodeEPGMemoryProvider()
 
         # Shared by the server (resolves /proxy/ tokens) and the xtreamcode media providers (generate them)
@@ -191,6 +197,54 @@ class Application:
         self.force_refresh()
         return progress
 
+    def get_config(self) -> AppConfig:
+        return self.m_config
+
+    def apply_users(self, users: tuple[CredentialConfig, ...]) -> None:
+        """Replace the accounts of the players without a restart. Any thread.
+
+        The streams of an account that was removed, disabled, or that lost its password or its groups are cut."""
+        previous = {user.username: user for user in self.m_config.server.credentials}
+        self.m_config = dataclasses.replace(self.m_config, server=dataclasses.replace(self.m_config.server, credentials=tuple(users)))
+        self.m_credentials_provider.set_users(users)
+        self.m_entry_provider.set_users(users)
+        self.m_event_loop.post(UsersChanged())
+
+        current = {user.username: user for user in users}
+        for username, before in previous.items():
+            after = current.get(username)
+            if after is None or not self.m_credentials_provider.is_enabled(after) or (after.password, after.groups) != (before.password, before.groups):
+                self.m_server.disconnect_user(username)
+
+    def disconnect_stream(self, stream_id: int) -> bool:
+        return self.m_server.disconnect_stream(stream_id)
+
+    def refresh_provider(self, name: str) -> bool:
+        """Media or xmltv provider. False when it does not exist."""
+        provider = self.m_media_providers.get(name) or self.m_xmltv_providers.get(name)
+        if provider is None:
+            return False
+        provider.force_refresh()
+        return True
+
+    def get_status(self) -> dict:
+        """What the administration shows, read from memory only."""
+        streams = self.m_server.get_active_streams()
+        for stream in streams:
+            entry = self.m_entry_provider.get_entry(stream["entry_id"]) if stream["entry_id"] is not None else None
+            stream["media"] = entry.get_name() if entry is not None else None
+
+        types = {provider.name: provider.type for provider in self.m_config.media_providers}
+        providers = []
+        for name, provider in self.m_media_providers.items():
+            attempt = provider.get_last_refresh_attempt()
+            providers.append({"name": name, "type": types[name], "count": len(provider.get_media_list()),
+                              "ok": attempt.ok if attempt else None,
+                              "refreshed_seconds_ago": int(time.monotonic() - attempt.ended) if attempt else None})
+        epg = [{"name": name, "count": len(provider.get_xmltv_channel_list())} for name, provider in self.m_xmltv_providers.items()]
+        groups = [{"name": name, "count": len(group.get_media_list())} for name, group in self.m_groups.items()]
+        return {"streams": streams, "media_providers": providers, "xmltv_providers": epg, "groups": groups}
+
     def publish_catalog(self) -> None:
         watch = Stopwatch()
         categories, media_count = catalog.build_categories(self.m_groups.values())
@@ -198,8 +252,15 @@ class Application:
             catalog.add_refresh_entry(categories, self.m_config.global_.refresh_category, self.m_refresh_stream)
         watch.lap("build")
         self.m_entry_provider.set_categories(categories)
+        self.m_entry_provider.set_restricted_catalogs({names: self.__build_restricted_catalog(names) for names in self.m_entry_provider.get_restrictions()})
         watch.lap("publication")
         _LOGGER.info(f"XTreamCodeServer entries updated (Groups: {len(self.m_groups)}, Categories: {len(categories)}, Media: {media_count}) in {watch}")
+
+    def __build_restricted_catalog(self, group_names: frozenset) -> dict:
+        categories, _count = catalog.build_categories([group for name, group in self.m_groups.items() if name in group_names], self.m_groups.values())
+        if self.m_config.global_.refresh_category:
+            catalog.add_refresh_entry(categories, self.m_config.global_.refresh_category, self.m_refresh_stream)
+        return categories
 
     def _on_events(self, events) -> None:
         """Event loop thread only. `events` holds everything that happened since the last call."""
@@ -218,7 +279,7 @@ class Application:
             _LOGGER.info(f"Groups of '{provider.get_name()}' refreshed in {watch}")
             catalog_changed = True
 
-        if any(isinstance(event, GroupChanged) for event in events):
+        if any(isinstance(event, (GroupChanged, UsersChanged)) for event in events):
             catalog_changed = True
 
         if catalog_changed:

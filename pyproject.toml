@@ -9,6 +9,7 @@ license = "MIT"
 dependencies = [
     "requests[socks]",
     "PyYAML",
+    "ruamel.yaml",
     "watchdog",
     "tmdbv3api==1.7.0",
     "xtreamcodeserver",
@@ -33,6 +34,9 @@ xtreamcodeserver = { path = "xtreamcodeserver" }
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["xtreamhub*"]
+
+[tool.setuptools.package-data]
+xtreamhub = ["admin/static/*"]
 
 [project.scripts]
 xtreamhub = "xtreamhub.__main__:main"

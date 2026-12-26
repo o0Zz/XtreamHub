@@ -35,6 +35,10 @@ class XMLTVProviderBase(ThreadStoppable):
         with self.m_xmltv_channel_list_lock:
             return self.m_xmltv_channel_list
 
+    def force_refresh(self) -> None:
+        """Refresh now instead of waiting for the period. Thread safe, returns at once."""
+        self.signal()
+
     def on_run(self):
         while self.is_running():
             try:

@@ -125,6 +125,41 @@ http_proxy_server:
 A channels might contains more than 1 stream, xtreamhub will select the best one according to the "order" provided
 A movies contains only 1 stream and movies metadata will be automatically retrieve from imdb/allocine etc...
 
+# Web administration
+
+A web page to manage XtreamHub without editing `config.yaml`: who is watching (with a button to disconnect), users of
+the players and their rights, providers, groups, thumbnails and timezone. It is off until you add an `admin` section:
+
+    docker run -it --rm ghcr.io/o0zz/xtreamhub:1 python -m xtreamhub -hash-password
+
+    admin:
+        bind_port: 8082
+        # trusted_proxies: ["172.22.0.0/16"]   # subnet of the reverse proxy, as in http_proxy_server
+        users:
+          - username: "admin"
+            password_hash: "scrypt$..."        # printed by the command above
+
+Publish the port (`-p 8082:8082`) and open it. **Keep it private**: local network, VPN or a reverse proxy that filters
+the addresses. It is not served on the port of the players.
+
+ - `config.yaml` stays the only place where the configuration is: it can still be edited by hand. The page keeps your
+   comments (the indentation is normalized), leaves the previous version in `config.yaml.bak` and refuses to save when
+   the file was changed meanwhile or when the result is not valid. The folder must be writable.
+ - Changes on users are applied at once. The others wait for "Restart now", which cuts the streams for a few seconds.
+ - Passwords and API keys are never shown, only replaced.
+ - Disconnecting a stream also refuses this user on this address for one minute, else the player reconnects at once.
+   To keep someone out, disable the user.
+ - Ports, logger, cache path and administrators are only edited by hand.
+
+Rights of a user, also available by hand in `http_proxy_server.credentials`:
+
+    - username: "kid"
+      password: "a-long-random-password"
+      max_connections: 1
+      enable: true                    # false: refused
+      expiration_date: 2027-06-30     # last day, in global.timezone_seconds
+      groups: [ "local_movies" ]      # only these groups, not set: all of them
+
 # Migrating from ozxtreamcodeserver
 
 XtreamHub is the new name of ozxtreamcodeserver. In an existing configuration:
