@@ -10,7 +10,7 @@ from xtreamhub.admin.configfile import SECRET, ConfigConflict, ConfigFile
 from xtreamhub.admin.server import AdminServer
 from xtreamhub.app import Application
 from xtreamhub.config import ConfigError, load_config
-from xtreamhub.utils.passwordhash import hash_password
+from xtreamhub.utils.passwordhash import hash_password, verify_password
 
 ADMIN_PASSWORD = "admin-password"
 
@@ -221,7 +221,7 @@ def client(admin):
 
 def test_every_route_needs_a_login(admin):
     anonymous = Client(admin.get_port())
-    routes = [*admin.m_routes, ("POST", "/api/logout"), ("GET", "/api/unknown")]
+    routes = [*admin.m_routes, ("POST", "/api/logout"), ("POST", "/api/account"), ("GET", "/api/unknown")]
     assert len(routes) > 8
     for method, path in routes:
         for cookie in (None, "xtreamhub_admin=forged", "xtreamhub_admin=\"", ";;="):
@@ -247,7 +247,7 @@ def test_login(admin):
     assert client.login(username="nobody") == 401
     assert client.login() == 200
     assert "HttpOnly" in client.set_cookie and "SameSite=Strict" in client.set_cookie and "Secure" not in client.set_cookie
-    assert client.get("/api/session") == (200, {"username": "root"})
+    assert client.get("/api/session") == (200, {"username": "root", "weak_password": False})
     cookie = client.cookie
     assert client.post("/api/logout")[0] == 200
     client.cookie = cookie
@@ -313,3 +313,68 @@ def test_idle_status_reads_the_file_once(admin, client, monkeypatch):
         client.get("/api/status")
         time.sleep(0.01)
     assert len(loads) == 1
+
+
+def test_change_account(admin, client, path):
+    other_browser = Client(admin.get_port())
+    other_browser.login()
+    old_cookie = client.cookie
+
+    assert client.post("/api/account", {"current_password": ADMIN_PASSWORD, "username": "boss", "password": "new-password"})[0] == 200
+    client.cookie = client.set_cookie.split(";")[0]
+
+    # At once, no restart needed, every older session is over
+    assert client.get("/api/session")[1]["username"] == "boss"
+    assert client.get("/api/status")[1]["restart_needed"] is False
+    assert other_browser.get("/api/session")[0] == 401
+    other_browser.cookie = old_cookie
+    assert other_browser.get("/api/session")[0] == 401
+    assert other_browser.login() == 401
+    assert other_browser.login("new-password", "boss") == 200
+
+    # Still there after a restart
+    [user] = load_config(path).admin.users
+    assert user.username == "boss" and verify_password("new-password", user.password_hash)
+    assert "new-password" not in read(path)
+
+
+@pytest.mark.parametrize(("change", "status"), [
+    ({"current_password": "wrong"}, 403), ({"password": "short"}, 400), ({"username": "  "}, 400), ({"password": None}, 400),
+    ({"username": "LongUserName", "password": "longusername"}, 400),
+])
+def test_refused_account_changes(client, path, change, status):
+    before = read(path)
+    assert client.post("/api/account", {"current_password": ADMIN_PASSWORD, "username": "root", "password": "new-password", **change})[0] == status
+    assert read(path) == before
+    assert client.get("/api/session")[0] == 200
+
+
+def test_an_open_browser_cannot_guess_the_password(client):
+    body = {"current_password": "wrong", "username": "root", "password": "new-password"}
+    assert [client.post("/api/account", body)[0] for _ in range(6)] == [403] * 5 + [429]
+
+
+def test_weak_password_is_reported_until_it_is_changed(path):
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read()
+    current = load_config(path).admin.users[0].password_hash
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(text.replace(current, hash_password("root")))
+    config = load_config(path)
+    application = Application(config)
+    server = AdminServer(application, config.admin, path, lambda: None)
+    server.start()
+    try:
+        client = Client(server.get_port())
+        assert client.login("root") == 200
+        assert client.get("/api/session")[1]["weak_password"] is True
+        assert client.post("/api/account", {"current_password": "root", "username": "root", "password": "new-password"})[0] == 200
+        client.cookie = client.set_cookie.split(";")[0]
+        assert client.get("/api/session")[1]["weak_password"] is False
+    finally:
+        server.stop()
+        application.close()
+
+
+def test_a_save_without_a_version_is_refused(client):
+    assert client.post("/api/config/settings", {"settings": {"global": {"timezone_seconds": 0}}})[0] == 409

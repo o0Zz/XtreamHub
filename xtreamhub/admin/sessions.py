@@ -29,6 +29,11 @@ class Sessions:
             session = self.m_sessions.get(token)
             return session[0] if session is not None and session[1] > self.m_clock() else None
 
+    def delete_user(self, username: str) -> None:
+        """Log this user out of every browser."""
+        with self.m_lock:
+            self.m_sessions = {token: session for token, session in self.m_sessions.items() if session[0] != username}
+
     def delete(self, token: str | None) -> None:
         with self.m_lock:
             self.m_sessions.pop(token, None)

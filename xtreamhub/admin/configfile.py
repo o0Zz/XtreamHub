@@ -34,7 +34,7 @@ LISTS = {
                           "filter_category", "filter_type", "order", "verify_alive_seconds", "list"])),
 }
 
-# Paths, ports, logger and admin accounts are only edited by hand: a mistake there locks the administrator out
+# Paths, ports and logger are only edited by hand: a mistake there locks the administrator out
 SETTINGS = {
     "global": frozenset(["movie_parser", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
@@ -203,14 +203,17 @@ class ConfigFile:
     def save_item(self, version: str, section: str, original: str | None, item: dict) -> AppConfig:
         """Create (original: None) or change an item. Only the keys of `item` are changed."""
         self.__check_section(section)
+        self.__check_version(version)
         _check_keys(item, LISTS[section][2], section)
         return self.__edit(version, lambda data: _save_item(data, section, original, item))
 
     def delete_item(self, version: str, section: str, name: str) -> AppConfig:
         self.__check_section(section)
+        self.__check_version(version)
         return self.__edit(version, lambda data: _delete_item(data, section, name))
 
     def save_settings(self, version: str, settings: dict) -> AppConfig:
+        self.__check_version(version)
         _check_keys(settings, frozenset(SETTINGS), "settings")
         for name, changes in settings.items():
             if changes is not None:
@@ -218,15 +221,31 @@ class ConfigFile:
         return self.__edit(version, lambda data: _save_settings(data, settings))
 
     @staticmethod
+    def __check_version(version) -> None:
+        if not isinstance(version, str):
+            raise ConfigConflict()
+
+    def save_admin(self, username: str, new_username: str, password_hash: str) -> AppConfig:
+        """Change the login of a web administrator."""
+        def change(data):
+            user = _find(data["admin"]["users"], "username", username)
+            if user is None:
+                raise ConfigError(f"admin.users: {username!r} does not exist anymore")
+            if new_username != username:
+                user["username"] = _to_yaml(new_username)
+            user["password_hash"] = _to_yaml(password_hash)
+        return self.__edit(None, change)
+
+    @staticmethod
     def __check_section(section) -> None:
         if section not in LISTS:
             raise ConfigError(f"unknown section {section!r}")
 
-    def __edit(self, version: str, change) -> AppConfig:
-        """Apply change(data) to the file. Raises ConfigError, the file being untouched, when the result is not valid."""
+    def __edit(self, version: str | None, change) -> AppConfig:
+        """Apply change(data) to the file. version: None when the change does not depend on what the page showed. Raises ConfigError, the file being untouched, when the result is not valid."""
         with self.m_lock:
             text, current_version = self.__read()
-            if version != current_version:
+            if version is not None and version != current_version:
                 raise ConfigConflict()
 
             editor = YAML()

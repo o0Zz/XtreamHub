@@ -149,7 +149,8 @@ the addresses. It is not served on the port of the players.
  - Passwords and API keys are never shown, only replaced.
  - Disconnecting a stream also refuses this user on this address for one minute, else the player reconnects at once.
    To keep someone out, disable the user.
- - Ports, logger, cache path and administrators are only edited by hand.
+ - "My account" changes the login and the password of the administrator. Forgotten: replace `password_hash` by hand.
+ - Ports, logger and cache path are only edited by hand.
 
 Rights of a user, also available by hand in `http_proxy_server.credentials`:
 

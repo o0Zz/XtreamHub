@@ -3,6 +3,7 @@
 Runs only when the configuration has an `admin` section. It reads the state of the Application from memory, edits the
 configuration file (ConfigFile) and never publishes anything itself.
 """
+import dataclasses
 import http.cookies
 import json
 import logging
@@ -30,6 +31,7 @@ STATIC_FILES = {
 COOKIE = "xtreamhub_admin"
 MAX_BODY_BYTES = 1024 * 1024
 MAX_CONNECTIONS = 32
+MIN_PASSWORD_LENGTH = 8
 
 
 class ApiError(Exception):
@@ -44,7 +46,8 @@ class AdminServer:
         self.m_application = application
         self.m_file = ConfigFile(config_path)
         self.m_on_restart = on_restart
-        self.m_users = {user.username: user.password_hash for user in config.users}
+        self.m_config = config  # Its users change with change_account()
+        self.m_weak_passwords = set()  # Users that logged in with a password shorter than what is accepted today
         # An unknown user takes as long to refuse as a wrong password
         self.m_unknown_user_hash = hash_password(os.urandom(16).hex())
         self.m_trusted_proxies = HTTPUtils.parse_networks(config.trusted_proxies)
@@ -53,7 +56,7 @@ class AdminServer:
         self.m_edit_lock = threading.Lock()
         self.m_restart_check = (None, False)  # (stamp of the file, running configuration) -> answer
         self.m_routes = {
-            ("GET", "/api/session"): lambda user, body: {"username": user},
+            ("GET", "/api/session"): lambda user, body: {"username": user, "weak_password": user in self.m_weak_passwords},
             ("GET", "/api/status"): self.__status,
             ("GET", "/api/config"): lambda user, body: self.m_file.read(),
             ("POST", "/api/config/save"): self.__save,
@@ -89,22 +92,65 @@ class AdminServer:
         is_https = HTTPUtils.is_ip_in_networks(peer_ip, self.m_trusted_proxies) and headers.get("x-forwarded-proto") == "https"
         return client_ip, is_https
 
-    def login(self, client_ip: str, body: dict) -> str:
-        """Returns the token of the session."""
+    def __check_password(self, client_ip: str, username: str, password: str) -> bool:
+        """Counts the failures: a client that fails too often is refused for a while."""
         if self.m_throttle.is_locked(client_ip):
             raise ApiError(HTTPStatus.TOO_MANY_REQUESTS, "Too many failed logins, try again in 5 minutes")
+        password_hash = next((user.password_hash for user in self.m_config.users if user.username == username), None)
+        valid = verify_password(password, password_hash or self.m_unknown_user_hash) and password_hash is not None
+        if valid:
+            self.m_throttle.record_success(client_ip)
+        else:
+            self.m_throttle.record_failure(client_ip)
+        return valid
+
+    def login(self, client_ip: str, body: dict) -> str:
+        """Returns the token of the session."""
         username, password = body.get("username"), body.get("password")
         if not isinstance(username, str) or not isinstance(password, str) or len(password) > 1000:
             raise ApiError(HTTPStatus.BAD_REQUEST, "Username and password expected")
 
-        valid = verify_password(password, self.m_users.get(username, self.m_unknown_user_hash)) and username in self.m_users
-        if not valid:
-            self.m_throttle.record_failure(client_ip)
+        if not self.__check_password(client_ip, username, password):
             _LOGGER.warning(f"{client_ip} -> Web administration: failed login")
             raise ApiError(HTTPStatus.UNAUTHORIZED, "Wrong username or password")
-        self.m_throttle.record_success(client_ip)
         _LOGGER.info(f"{client_ip} -> Web administration: '{username}' logged in")
+        if len(password) < MIN_PASSWORD_LENGTH:
+            self.m_weak_passwords.add(username)
         return self.m_sessions.create(username)
+
+    def change_account(self, client_ip: str, username: str, body: dict) -> str:
+        """Change the login and the password of the user, at once. Every browser is logged out, the token of the new
+        session of this one is returned."""
+        current, new_username, password = (body.get(key) for key in ("current_password", "username", "password"))
+        if not all(isinstance(value, str) and len(value) <= 1000 for value in (current, new_username, password)):
+            raise ApiError(HTTPStatus.BAD_REQUEST, "Current password, username and new password expected")
+        new_username = new_username.strip()
+
+        with self.m_edit_lock:
+            # The session alone is not enough: the browser may have been left open. Not 401: the session is valid
+            if not self.__check_password(client_ip, username, current):
+                raise ApiError(HTTPStatus.FORBIDDEN, "The current password is wrong")
+            if not new_username:
+                raise ApiError(HTTPStatus.BAD_REQUEST, "The username is empty")
+            if new_username != username and any(user.username == new_username for user in self.m_config.users):
+                raise ApiError(HTTPStatus.BAD_REQUEST, "This username is already used")
+            if len(password) < MIN_PASSWORD_LENGTH:
+                raise ApiError(HTTPStatus.BAD_REQUEST, f"The new password needs at least {MIN_PASSWORD_LENGTH} characters")
+            if password.lower() == new_username.lower():
+                raise ApiError(HTTPStatus.BAD_REQUEST, "The password must differ from the username")
+
+            password_hash = hash_password(password)
+            try:
+                self.m_file.save_admin(username, new_username, password_hash)
+            except ConfigError as e:
+                raise ApiError(HTTPStatus.BAD_REQUEST, str(e)) from None
+            users = tuple(dataclasses.replace(user, username=new_username, password_hash=password_hash) if user.username == username else user
+                          for user in self.m_config.users)
+            self.m_config = dataclasses.replace(self.m_config, users=users)
+            self.m_weak_passwords.discard(username)
+            self.m_sessions.delete_user(username)
+        _LOGGER.info(f"{client_ip} -> Web administration: '{username}' changed its login")
+        return self.m_sessions.create(new_username)
 
     def get_username(self, token: str | None) -> str | None:
         return self.m_sessions.get_username(token)
@@ -130,11 +176,13 @@ class AdminServer:
 
     def __is_restart_needed(self) -> bool:
         """The file is not what the application runs with. It is only read again after a change."""
+        # The login of the administrators is applied at once
+        admin = self.m_config
         running = self.m_application.get_config()
         try:
-            key = (self.m_file.get_stamp(), id(running))
+            key = (self.m_file.get_stamp(), id(running), id(admin))
             if self.m_restart_check[0] != key:
-                self.m_restart_check = (key, self.m_file.load() != running)
+                self.m_restart_check = (key, self.m_file.load() != dataclasses.replace(running, admin=admin))
             return self.m_restart_check[1]
         except (ConfigError, OSError):
             return False  # Being edited by hand
@@ -244,6 +292,9 @@ class _Handler(BaseHTTPRequestHandler):
                 if (method, path) == ("POST", "/api/logout"):
                     self.m_admin.logout(self.__token())
                     cookie = f"{COOKIE}=; Max-Age=0; {attributes}"
+                    answer = {}
+                elif (method, path) == ("POST", "/api/account"):
+                    cookie = f"{COOKIE}={self.m_admin.change_account(client_ip, username, body)}; Max-Age={SESSION_SECONDS}; {attributes}"
                     answer = {}
                 else:
                     answer = self.m_admin.handle(method, path, username, body)
