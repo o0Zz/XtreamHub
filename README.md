@@ -157,6 +157,12 @@ It loads every provider once and logs what each group would publish. For a chann
 listed in order and the selected one is marked with `*`.
 
 # Docker
+## Published image
+`ghcr.io/o0zz/xtreamhub`, for amd64 and arm64 (Raspberry Pi with a 64-bit OS), built by `.github/workflows/docker.yml`:
+
+ - `latest`, `1`, `1.2`, `1.2.3`: releases. Publish one with `git tag v1.2.3 && git push origin v1.2.3`
+ - `main`: last commit of the main branch
+
 ## Build
 Clone with the library submodule first: `git clone --recursive https://github.com/o0Zz/XtreamHub.git`
 
