@@ -1,0 +1,182 @@
+# Example configuration. Copy it (config/*.yaml is git-ignored) and fill in your own values.
+# Never commit a real configuration: it holds provider credentials and API keys.
+
+global:
+    cache_db: /config/media_metadata.sqlite
+    cache_expiration_seconds: 2592000        # 30 days: lifetime of a metadata found online
+    cache_miss_expiration_seconds: 86400     # 1 day: a title nothing was found for is searched again after this delay
+    movie_parser: "tmdb"                     # "tmdb", "allocine", "imdb" or null (no online metadata)
+    timezone_seconds: +7200
+    # A "Refresh" movie in this category: playing it reloads every media provider and shows the progress live.
+    # Needs ffmpeg (in the Docker image). Not published when not set.
+    refresh_category: "Tools"
+    # ffmpeg: "ffmpeg"                       # program generating the live videos
+    # font_file: null                        # null: DejaVu Sans (Linux) or Arial (Windows) when found
+
+tmdb:
+    api_key: "YOUR_TMDB_API_KEY"
+    language: "fr-FR"
+    thumb_size: "w300"                       # w92, w154, w185, w342, w500, original
+    backdrop_size: "w1280"                   # w300, w780, w1280, original
+
+logger:
+    version: 1
+    disable_existing_loggers: False
+    formatters:
+        default:
+            format: '%(asctime)s %(module)26s: %(levelname)-8s %(message)s'
+    handlers:
+        console:
+            class: logging.StreamHandler
+            level: DEBUG
+            formatter: default
+            stream: ext://sys.stdout
+        file:
+            class: xtreamhub.RotatingFileHandler
+            level: DEBUG
+            formatter: default
+            filename: /config/xtreamhub.log
+            maxBytes: 10485760 # 10MB
+            backupCount: 10
+            encoding: utf8
+    loggers:
+        urllib3:
+            level: ERROR
+            handlers: [ console ]
+            propagate: no
+    root:
+        level: INFO
+        handlers: [ console, file ]
+
+http_client:
+    chunk_size: 8192
+    verify_https: true
+    proxies:
+        http:
+        https:
+
+http_proxy_server:
+    credentials: [
+      { username: "alice", password: "a-long-random-password", max_connections: 5 },
+    ]
+    bind_addr: "0.0.0.0"
+    bind_port: 8081
+    allow_all_origin: True
+    # external_url: "https://tv.example.org"
+    # max_concurrent_connections: 200
+    # request_timeout_seconds: 30
+    # max_auth_failures: 10
+    # auth_lockout_seconds: 300
+    # trusted_proxies: ["172.22.0.0/16"]
+
+xmltv_providers:
+  - name: "xmltv_iptv1"
+    type: "xtreamcode"
+    uri: "http://provider.example.org:8080"
+    username: "provider-user"
+    password: "provider-password"
+    refresh_period_seconds: 86400
+    # override_timezone_seconds: +7200
+
+media_providers:
+  - name: "iptv1"
+    type: "xtreamcode"
+    uri: "http://provider.example.org:8080"
+    username: "provider-user"
+    password: "provider-password"
+    method: "m3u"                            # "api" or "m3u"
+    refresh_period_seconds: 86400
+    # Connections your provider allows at the same time. Background work (catalog refresh, alive checks)
+    # never takes a connection a viewer needs. If unsure keep 1.
+    max_connection_count: 1
+
+  - name: "video1"
+    type: "filesystem"
+    uri: "/media"
+    filter_name:
+      include: [ ".*\\.avi", ".*\\.mkv", ".*\\.mp4" ]
+    # A folder is reloaded as soon as a file is added, removed or renamed. As a safety net (changes the system
+    # does not report, e.g. on a network share) it is also listed at this period: 600 seconds when not set.
+    # refresh_period_seconds: 600
+
+  # - name: "playlist1"
+  #   type: "m3u"
+  #   uri: "http://example.org/playlist.m3u"
+  #   refresh_period_seconds: 86400
+
+  # c411 tracker: one listing of torrents (title, poster, synopsis...) per provider, read with one request.
+  # Key: https://c411.org/user/integrations, scope "Torznab/RSS (lecture)".
+  # - name: "c411_top_movies"
+  #   type: "c411"
+  #   api_key: "YOUR_C411_API_KEY"
+  #   download: true                           # playing a movie sends its torrent to qbittorrent (section below)
+  #                                            # and shows "Added to download". Each one is a real download (ratio)
+  #   refresh_period_seconds: 3600             # 3600 when not set
+  #   query:                                   # parameters of GET /api/torrents, the ones of the web site listing
+  #     category: 1                            # 1: Films & Vidéos, ids in https://c411.org/user/integrations/guide (Référence)
+  #     subcategory: 6                         # 6: Film, 7: Série TV, 1: Animation...
+  #     sortBy: "seeders"                      # default seeders, desc, 100 per page
+  #     perPage: 100
+
+# qBittorrent receiving the torrents of the providers with "download: true" (Web UI enabled).
+# Point save_path to a folder a filesystem provider watches: the finished movie appears in its group.
+# qbittorrent:
+#   uri: "http://192.168.1.10:8080"
+#   username: "admin"                        # leave username out when qBittorrent lets this host in without login
+#   password: "qbittorrent-password"
+#   save_path: "/downloads/movies"           # as qBittorrent sees it, not set: its default save path
+#   category: "xtreamhub"                    # qBittorrent category given to the torrents
+
+groups:
+  - name: "local_movies"
+    category_name: null                      # null: use the category of each media (folder / group-title)
+    enable: true
+    media_providers: ["video1"]
+    mode: "movies"
+    filter_type:
+      include: [ "movie" ]                   # "live", "movie", "serie"
+    order:
+      by: "name"                             # "name", "rate", "year"
+      type: "asc"                            # "asc", "desc", "custom" (custom: name only)
+
+  - name: "iptv_movies_recent"
+    category_name: "Recent movies"
+    enable: true
+    media_providers: ["iptv1"]
+    mode: "movies"
+    filter_type:
+      include: [ "movie" ]
+    filter_genre:
+      exclude: [ "horror" ]
+    filter_year:
+      include: [ 2024, 2025, 2026 ]
+    order:
+      by: "rate"
+      type: "desc"
+
+  # - name: "c411_movies"
+  #   category_name: "mymovies"
+  #   enable: true
+  #   media_providers: ["c411_top_movies"]
+  #   mode: "movies"
+  #   filter_type:
+  #     include: [ "movie" ]                   # c411 also gives serie episodes
+  #   # no order: keeps the order of the site (most seeded first)
+
+  - name: "tnt"
+    category_name: "TNT"
+    enable: true
+    media_providers: [ "iptv1" ]
+    mode: "channels"
+    verify_alive_seconds: 0                  # 0: never test streams, N: test every N seconds and switch to a working one
+    order:
+      by: "name"
+      type: "custom"
+      custom: [ ".*FHD.*", ".*HD.*", ".*SD.*" ]
+    list:
+      - channel_name: "TF1"
+        filter_name:
+          include: [ "^FR\\s?\\|\\s?TF1( F?HD| SD)?$" ]
+      - channel_name: "France 2"
+        filter_name:
+          include: [ "^FR\\s?\\|\\s?FRANCE 2( F?HD| SD)?$" ]

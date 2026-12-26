@@ -1,0 +1,25 @@
+#EXTM3U
+#EXTINF:-1 tvg-ID="tf1.fr" tvg-name="FR | TF1 HD" tvg-logo="https://logo.example.org/tf1.png" group-title="FR | TNT",FR | TF1 HD
+http://provider.example.org:8080/live/user/pass/1001.ts
+#EXTINF:-1 tvg-ID="france2.fr" tvg-name="FR | France 2 HD" tvg-logo="https://logo.example.org/france2.png" group-title="FR | TNT",FR | France 2 HD
+http://provider.example.org:8080/live/user/pass/1002.ts
+#EXTINF:-1 tvg-ID="france2.fr" tvg-name="FR | France 2 SD" tvg-logo="https://logo.example.org/france2.png" group-title="FR | TNT",FR | France 2 SD
+http://provider.example.org:8080/live/user/pass/1003.ts
+#EXTINF:-1 tvg-ID="" tvg-name="FR | Canal+ Sport 4K" tvg-logo="" group-title="FR | SPORT",FR | Canal+ Sport 4K
+http://provider.example.org:8080/live/user/pass/1004.ts
+#EXTINF:-1 tvg-ID="bbc1.uk" tvg-name="UK | BBC One" tvg-logo="https://logo.example.org/bbc1.png" group-title="UK | GENERAL",UK | BBC One
+http://provider.example.org:8080/live/user/pass/1005.ts
+#EXTINF:-1 tvg-ID="" tvg-name="Dune (2021)" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/dune.jpg" group-title="VOD | SCIENCE FICTION",Dune (2021)
+http://provider.example.org:8080/movie/user/pass/2001.mkv
+#EXTINF:-1 tvg-ID="" tvg-name="Retour vers le futur - 1985" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/bttf.jpg" group-title="VOD | SCIENCE FICTION",Retour vers le futur - 1985
+http://provider.example.org:8080/movie/user/pass/2002.mp4
+#EXTINF:-1 tvg-ID="" tvg-name="Le Fabuleux Destin d'Amélie Poulain" tvg-logo="" group-title="VOD | COMÉDIE",Le Fabuleux Destin d'Amélie Poulain
+http://provider.example.org:8080/movie/user/pass/2003.avi
+#EXTINF:-1 tvg-ID="" tvg-name="Fargo S01 E01" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/fargo.jpg" group-title="SERIES | DRAME",Fargo S01 E01
+http://provider.example.org:8080/series/user/pass/3001.mkv
+#EXTINF:-1 tvg-ID="" tvg-name="Fargo S01 E02" tvg-logo="https://image.tmdb.org/t/p/w600_and_h900_bestv2/fargo.jpg" group-title="SERIES | DRAME",Fargo S01 E02
+http://provider.example.org:8080/series/user/pass/3002.mkv
+#EXTINF:-1 tvg-ID="" tvg-name="La Flamme S01E01" tvg-logo="" group-title="SERIES | COMÉDIE",La Flamme S01E01
+http://provider.example.org:8080/series/user/pass/3003.mkv
+#EXTINF:-1 tvg-ID="radio.fr" tvg-name="Radio | France Inter" tvg-logo="https://logo.example.org/inter.png" group-title="RADIO",Radio | France Inter
+http://provider.example.org:8080/live/user/pass/4001.ts

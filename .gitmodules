@@ -1,0 +1,3 @@
+[submodule "xtreamcodeserver"]
+	path = xtreamcodeserver
+	url = https://github.com/o0Zz/xtreamcodeserver.git

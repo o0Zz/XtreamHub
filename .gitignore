@@ -1,0 +1,20 @@
+.idea/
+.vscode/
+.env
+.iptv_proxy_cache/
+__pycache__/
+.coverage
+.venv/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+*.egg-info/
+
+# Real configurations hold provider credentials and API keys: never commit them.
+# Start from config/example.yaml.
+config/*.yaml
+!config/example.yaml
+apikey_*.txt
+*.sqlite
+*.log

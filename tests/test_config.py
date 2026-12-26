@@ -1,0 +1,189 @@
+import copy
+import os
+
+import pytest
+
+from xtreamhub.config import ConfigError, load_config, parse_config
+
+EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "config", "example.yaml")
+
+MINIMAL = {
+    "global": {"cache_db": "cache.sqlite"},
+    "http_proxy_server": {"credentials": [{"username": "alice", "password": "secret"}]},
+    "media_providers": [
+        {"name": "local", "type": "filesystem", "uri": "/media"},
+        {"name": "iptv", "type": "xtreamcode", "uri": "http://provider", "username": "u", "password": "p", "refresh_period_seconds": 60, "max_connection_count": 1},
+    ],
+    "groups": [
+        {"name": "movies", "mode": "movies", "enable": True, "media_providers": ["local"],
+         "filter_type": {"include": ["movie"]}, "filter_year": {"exclude": [1999]}, "order": {"by": "rate", "type": "desc"}},
+        {"name": "tnt", "mode": "channels", "enable": True, "media_providers": ["iptv"], "verify_alive_seconds": 30,
+         "order": {"by": "name", "type": "custom", "custom": [".*HD.*"]},
+         "list": [{"channel_name": "TF1", "filter_name": {"include": ["TF1"]}}]},
+    ],
+}
+
+
+def broken(path, value):
+    """MINIMAL with the value at `path` replaced (or removed when value is `...`)."""
+    data = copy.deepcopy(MINIMAL)
+    node = data
+    for key in path[:-1]:
+        node = node[key]
+    if value is ...:
+        del node[path[-1]]
+    else:
+        node[path[-1]] = value
+    return data
+
+
+def test_example_configuration_is_valid():
+    config = load_config(EXAMPLE)
+
+    assert config.global_.movie_parser == "tmdb"
+    assert config.tmdb.api_key
+    assert [provider.type for provider in config.media_providers] == ["xtreamcode", "filesystem"]
+    assert config.xmltv_providers[0].name == "xmltv_iptv1"
+    assert config.groups[-1].channels[0].channel_name == "TF1"
+
+
+def test_minimal_configuration_and_defaults():
+    config = parse_config(MINIMAL)
+
+    assert config.global_.cache_expiration_seconds == 30 * 24 * 3600
+    assert config.global_.movie_parser is None
+    assert config.global_.refresh_category is None
+    assert config.global_.ffmpeg == "ffmpeg"
+    assert config.global_.font_file is None
+    assert config.tmdb is None
+    assert config.http_client.verify_https is True
+    assert config.http_client.proxies is None
+    assert config.server.bind_port == 8081
+    assert config.server.credentials[0].max_connections == 5
+    assert config.xmltv_providers == ()
+
+    local, iptv = config.media_providers
+    assert local.refresh_period_seconds == 600
+    assert local.max_connection_count == 0
+    assert iptv.method == "api"
+    assert iptv.max_connection_count == 1
+
+    movies, tnt = config.groups
+    assert set(movies.filters) == {"filter_type", "filter_year"}
+    assert movies.filters["filter_year"].exclude == (1999,)
+    assert movies.order.by == "rate" and movies.order.type == "desc"
+    assert tnt.verify_alive_seconds == 30
+    assert tnt.order.custom == (".*HD.*",)
+    assert tnt.channels[0].filter_name.include == ("TF1",)
+
+
+def test_timezone():
+    data = copy.deepcopy(MINIMAL)
+    data["global"]["timezone_seconds"] = 7200
+
+    assert parse_config(data).global_.timezone.utcoffset(None).total_seconds() == 7200
+
+
+def test_empty_proxies_mean_no_proxy():
+    data = copy.deepcopy(MINIMAL)
+    data["http_client"] = {"verify_https": False, "proxies": {"http": None, "https": None}}
+    assert parse_config(data).http_client.proxies is None
+
+    data["http_client"]["proxies"]["https"] = "socks5://127.0.0.1:1080"
+    assert parse_config(data).http_client.proxies == {"https": "socks5://127.0.0.1:1080"}
+
+
+@pytest.mark.parametrize("data, message", [
+    (broken(["global"], ...), "global: missing"),
+    (broken(["global", "cache_db"], ...), "global.cache_db: missing"),
+    (broken(["global", "movie_parser"], "netflix"), "global.movie_parser: unknown value 'netflix'"),
+    (broken(["global", "movie_parser"], "tmdb"), "tmdb: missing"),
+    (broken(["http_proxy_server", "credentials"], []), "http_proxy_server.credentials: at least one account"),
+    (broken(["http_proxy_server", "bind_port"], "8081"), "http_proxy_server.bind_port: expected int, got str"),
+    (broken(["media_providers", 0, "type"], "ftp"), "media_providers[0].type: unknown value 'ftp'"),
+    (broken(["media_providers", 1, "password"], ...), "media_providers[1].password: missing"),
+    (broken(["media_providers", 1, "name"], "local"), "media_providers: duplicated name 'local'"),
+    (broken(["groups", 0, "media_providers"], ["nowhere"]), "groups[0].media_providers[0]: unknown media provider 'nowhere'"),
+    (broken(["groups", 0, "mode"], "series"), "groups[0].mode: unknown value 'series'"),
+    (broken(["groups", 0, "order", "by"], "size"), "groups[0].order.by: unknown value 'size'"),
+    (broken(["groups", 0, "filter_type", "include"], ["film"]), "groups[0].filter_type.include[0]: unknown value 'film'"),
+    (broken(["groups", 0, "filter_year", "exclude"], ["1999"]), "groups[0].filter_year.exclude[0]: expected int"),
+    (broken(["groups", 1, "list"], ...), "groups[1].list: missing"),
+    (broken(["groups", 1, "list", 0, "filter_name", "include"], ["TF1("]), "groups[1].list[0].filter_name.include[0]: invalid regular expression"),
+    (broken(["groups", 1, "order", "custom"], ...), "groups[1].order.custom: missing"),
+])
+def test_errors_name_the_faulty_key(data, message):
+    with pytest.raises(ConfigError) as error:
+        parse_config(data)
+
+    assert message in str(error.value)
+
+
+def test_unreadable_file(tmp_path):
+    with pytest.raises(ConfigError, match="Unable to read"):
+        load_config(str(tmp_path / "missing.yaml"))
+
+    bad = tmp_path / "bad.yaml"
+    bad.write_text("global: [unclosed", encoding="utf-8")
+    with pytest.raises(ConfigError, match="Invalid YAML"):
+        load_config(str(bad))
+
+    empty = tmp_path / "empty.yaml"
+    empty.write_text("", encoding="utf-8")
+    with pytest.raises(ConfigError, match="is empty"):
+        load_config(str(empty))
+
+
+def test_c411_provider():
+    data = copy.deepcopy(MINIMAL)
+    data["media_providers"].append({"name": "c411", "type": "c411", "api_key": "key", "query": {"category": 1, "sortBy": "seeders"}})
+
+    c411 = parse_config(data).media_providers[-1]
+
+    assert c411.uri == "https://c411.org"
+    assert c411.api_key == "key"
+    assert c411.query == {"category": "1", "sortBy": "seeders"}
+    assert c411.refresh_period_seconds == 3600
+
+    del data["media_providers"][-1]["api_key"]
+    with pytest.raises(ConfigError, match=r"media_providers\[2\].api_key: missing"):
+        parse_config(data)
+
+    data["media_providers"][-1]["api_key"] = "key"
+    data["media_providers"][-1]["query"] = {"category": [1, 2]}
+    with pytest.raises(ConfigError, match=r"media_providers\[2\].query.category: expected str or int"):
+        parse_config(data)
+
+
+def test_c411_download_needs_qbittorrent():
+    data = copy.deepcopy(MINIMAL)
+    data["media_providers"].append({"name": "c411", "type": "c411", "api_key": "key", "download": True})
+
+    with pytest.raises(ConfigError, match=r"media_providers\[2\].download: needs the qbittorrent section"):
+        parse_config(data)
+
+    data["qbittorrent"] = {"uri": "http://nas:8080", "username": "admin", "password": 1234}
+    config = parse_config(data)
+
+    assert config.media_providers[-1].download is True
+    assert config.qbittorrent.password == "1234"  # An all-digit password read as a number
+    assert config.qbittorrent.save_path is None
+    assert config.qbittorrent.category == "xtreamhub"
+    assert parse_config(MINIMAL).qbittorrent is None
+
+
+def test_a_folder_is_listed_periodically_unless_a_period_is_given():
+    # Non regression: a folder was only reloaded on a system notification, and some never come
+    data = copy.deepcopy(MINIMAL)
+
+    def by_name(config):
+        return {provider.name: provider.refresh_period_seconds for provider in config.media_providers}
+
+    assert by_name(parse_config(data))["local"] == 600
+    data["media_providers"][0]["refresh_period_seconds"] = None
+    assert by_name(parse_config(data))["local"] == 600
+    data["media_providers"][0]["refresh_period_seconds"] = 60
+    assert by_name(parse_config(data))["local"] == 60
+    # The other provider types keep "no period": refreshed on demand only
+    data["media_providers"].append({"name": "playlist", "type": "m3u", "uri": "http://example.org/playlist.m3u"})
+    assert by_name(parse_config(data))["playlist"] is None

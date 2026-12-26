@@ -1,0 +1,17 @@
+.git
+!.git/modules/xtreamcodeserver
+.gitignore
+.vscode
+.idea
+**/.venv
+**/build
+**/dist
+**/*.egg-info
+**/__pycache__
+**/.pytest_cache
+**/.coverage
+**/tests
+.iptv_proxy_cache
+config
+TODO.txt
+README.md

@@ -1,0 +1,67 @@
+[project]
+name = "xtreamhub"
+version = "1.0.0"
+description = "Generate custom IPTV playlists and stream media via Xtream Codes compatible server."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+
+dependencies = [
+    "requests[socks]",
+    "PyYAML",
+    "watchdog",
+    "tmdbv3api==1.7.0",
+    "xtreamcodeserver",
+]
+
+[project.optional-dependencies]
+# Only needed when global.movie_parser is "imdb"
+imdb = ["cinemagoer"]
+
+[dependency-groups]
+dev = [
+    "pytest",
+    "ruff",
+]
+
+[tool.uv.sources]
+# Not editable on purpose: the submodule folder has the name of the package it holds, so an editable install is
+# shadowed by that folder when running from the repository root.
+# After a change in the submodule: uv sync --reinstall-package xtreamcodeserver
+xtreamcodeserver = { path = "xtreamcodeserver" }
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["xtreamhub*"]
+
+[project.scripts]
+xtreamhub = "xtreamhub.__main__:main"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+log_cli = false
+log_level = "INFO"
+markers = [
+    "network: needs internet access and credentials from the environment (deselected by default, run with: -m network)",
+]
+addopts = "-m 'not network'"
+
+[tool.ruff]
+line-length = 160
+target-version = "py311"
+extend-exclude = ["xtreamcodeserver", "xtreamhub/utils/sqlitedict.py"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "B", "UP", "SIM", "PIE", "PERF", "RUF"]
+ignore = [
+    "E501",     # line length is not enforced
+    "UP031",    # % formatting is used all over the existing code
+    "SIM105",   # try / except / pass stays readable next to its comment
+    "SIM108",
+    "PERF401",
+    "RUF001",   # french test data
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B008", "F841", "RUF059"]
