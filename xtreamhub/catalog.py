@@ -171,6 +171,8 @@ def build_categories(groups, all_groups=None) -> tuple[dict, int]:
 
 REFRESH_NAME = "Refresh"
 REFRESH_DESCRIPTION = "Play to reload every source of the library now: the video shows the progress, then the result."
+# Players load covers by themselves, from an absolute address: the file of the public repository
+REFRESH_COVER_URL = "https://raw.githubusercontent.com/o0Zz/XtreamHub/main/assets/refresh.png"
 
 
 def add_refresh_entry(categories: dict, category_name: str, stream) -> None:
@@ -185,7 +187,8 @@ def add_refresh_entry(categories: dict, category_name: str, stream) -> None:
             category = XTreamCodeCategory(name=category_name, category_type=XTreamCodeType.VOD,
                                           category_id=zlib.crc32(f"{category_name}#{XTreamCodeType.VOD}".encode()) & XTREAMCODE_ID_MAX_VALUE)
         categories[category.get_entry_id()] = category
-    category.add_entry(XTreamCodeVod(name=REFRESH_NAME, extension=EXTENSION, stream=stream, description=REFRESH_DESCRIPTION))
+    category.add_entry(XTreamCodeVod(name=REFRESH_NAME, extension=EXTENSION, stream=stream, cover_url=REFRESH_COVER_URL,
+                                     description=REFRESH_DESCRIPTION))
 
 
 def build_epg_channels(xmltv_channels) -> list[XTreamCodeEPGChannel]:

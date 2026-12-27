@@ -64,6 +64,7 @@ def test_refresh_movie_joins_its_category_or_creates_it():
     vod = {category.get_name(): category for category in categories.values() if category.get_type() == XTreamCodeType.VOD}
     assert sorted(entry.get_name() for entry in vod["Tools"].get_entries()) == ["Refresh", "film.mkv"]
     assert [entry.get_name() for entry in vod["Other"].get_entries()] == ["Refresh"]
+    assert vod["Other"].get_entries()[0].get_cover_url() == catalog.REFRESH_COVER_URL
     assert len(categories) == 3
 
 
