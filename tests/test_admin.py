@@ -160,10 +160,26 @@ def test_a_hand_edit_is_never_overwritten(path):
 def test_settings(path):
     file = ConfigFile(path)
     config = file.save_settings(file.read()["version"], {"global": {"movie_parser": "tmdb", "timezone_seconds": 3600}, "tmdb": {"api_key": "k", "language": None},
-                                                         "qbittorrent": {"uri": "http://192.0.2.1:8080", "username": None}})
-    assert (config.global_.movie_parser, config.global_.timezone_seconds, config.tmdb.api_key, config.qbittorrent.uri) == ("tmdb", 3600, "k", "http://192.0.2.1:8080")
+                                                         "torrent": {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "username": None}})
+    assert (config.global_.movie_parser, config.global_.timezone_seconds, config.tmdb.api_key, config.torrent.uri) == ("tmdb", 3600, "k", "http://192.0.2.1:8080")
     assert "k" not in file.read()["tmdb"].values()
-    assert file.save_settings(file.read()["version"], {"qbittorrent": None}).qbittorrent is None
+    assert file.save_settings(file.read()["version"], {"torrent": None}).torrent is None
+
+
+def test_the_qbittorrent_section_of_older_files_becomes_torrent(path):
+    with open(path, "a", encoding="utf-8") as stream:
+        stream.write('\n# My client\nqbittorrent:\n  uri: "http://192.0.2.1:8080"  # the NAS\n  password: "secret"\n\n# The end\nother: 1\n')
+    file = ConfigFile(path)
+    settings = file.read()["torrent"]
+    assert settings == {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "password": "********"}
+
+    config = file.save_settings(file.read()["version"], {"torrent": {**settings, "username": "me"}})
+
+    assert (config.torrent.type, config.torrent.username, config.torrent.password) == ("qbittorrent", "me", "secret")
+    text = read(path)
+    assert "\nqbittorrent:" not in text
+    assert '# My client\ntorrent:\n  type: "qbittorrent"\n  uri: "http://192.0.2.1:8080"  # the NAS\n' in text
+    assert "# The end\n" in text
 
 
 # The server

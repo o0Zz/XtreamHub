@@ -75,14 +75,18 @@ def build_metadata_parser(config):
     return None
 
 
+def build_torrent_client(config, verify_https: bool = True):
+    """config: TorrentConfig. A new type: its class here, its name in config.TORRENT_TYPES and in admin/static/app.js."""
+    from .torrent.qbittorrent import QBittorrentClient
+    return {"qbittorrent": QBittorrentClient}[config.type](config.uri, config.username, config.password, verify_https)
+
+
 def build_torrent_downloader(config, http_client):
-    """config: AppConfig. None when no qbittorrent section is configured."""
-    if config.qbittorrent is None:
+    """config: AppConfig. None when no torrent section is configured."""
+    if config.torrent is None:
         return None
     from .downloads import TorrentDownloader
-    from .utils.qbittorrent import QBittorrentClient
-    qbittorrent = QBittorrentClient(config.qbittorrent.uri, config.qbittorrent.username, config.qbittorrent.password, config.http_client.verify_https)
-    return TorrentDownloader(qbittorrent, http_client, ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
+    return TorrentDownloader(build_torrent_client(config.torrent, config.http_client.verify_https), http_client, ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
 
 
 def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefresh_done_cb, proxy_registry, http_client, limiter=None, downloader=None):

@@ -423,8 +423,9 @@ const SETTINGS = {
     { key: "cache_expiration_seconds", label: "Keep what was found for", type: "period", placeholder: "30", help: "Then it is looked for again" },
     { key: "cache_miss_expiration_seconds", label: "Try again a title that was not found after", type: "period", placeholder: "1" },
   ],
-  qbittorrent: [
-    { key: "uri", label: "Address", type: "text", placeholder: "http://qbittorrent:8080", help: "Empty: qBittorrent is not used" },
+  torrent: [
+    { key: "type", label: "Program", type: "select", options: [["qbittorrent", "qBittorrent"]], default: "qbittorrent" },
+    { key: "uri", label: "Address", type: "text", placeholder: "http://qbittorrent:8080", help: "Empty: no download" },
     { key: "username", label: "Username", type: "text", help: "Empty: no login needed from this host" },
     { key: "password", label: "Password", type: "password" },
   ],
@@ -568,10 +569,10 @@ async function thumbnailsPage() {
 
 async function downloadsPage() {
   config = await api("/api/config");
-  const fields = buildFields(SETTINGS.qbittorrent, config.qbittorrent);
-  return settingsForm([card("qBittorrent", "downloads", null,
+  const fields = buildFields(SETTINGS.torrent, config.torrent);
+  return settingsForm([card("Torrent client", "downloads", null,
     el("p", { className: "muted" }, "Receives the torrents of the c411 providers that download what is played. The files go to its default folder: a folder provider watching it publishes the finished movies."), fields.element)],
-  () => { const values = fields.get(); return { qbittorrent: values.uri ? values : null }; });
+  () => { const values = fields.get(); return { torrent: values.uri ? values : null }; });
 }
 
 async function settingsPage() {

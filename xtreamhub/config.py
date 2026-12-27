@@ -15,6 +15,7 @@ MEDIA_PROVIDER_TYPES = ("m3u", "filesystem", "xtreamcode", "c411")
 XMLTV_PROVIDER_TYPES = ("xtreamcode",)
 XTREAMCODE_METHODS = ("m3u", "api")
 MOVIE_PARSERS = ("imdb", "allocine", "tmdb")
+TORRENT_TYPES = ("qbittorrent",)
 GROUP_MODES = ("channels", "movies")
 ORDER_BY = ("name", "rate", "year")
 ORDER_TYPES = ("asc", "desc", "custom")
@@ -117,7 +118,7 @@ class MediaProviderConfig:
     max_connection_count: int = 0
     api_key: str | None = None                  # c411
     query: dict = field(default_factory=dict)   # c411: parameters of GET /api/torrents
-    download: bool = False                      # c411: playing a media sends its torrent to qBittorrent
+    download: bool = False                      # c411: playing a media sends its torrent to the torrent client
 
 
 @dataclass(frozen=True)
@@ -157,9 +158,11 @@ class GroupConfig:
 
 
 @dataclass(frozen=True)
-class QBittorrentConfig:
+class TorrentConfig:
+    """The torrent client that receives the downloads."""
+    type: str                        # One of TORRENT_TYPES
     uri: str
-    username: str | None = None      # None: qBittorrent lets this host in without login
+    username: str | None = None      # None: the client lets this host in without login
     password: str | None = None
 
 
@@ -187,7 +190,7 @@ class AppConfig:
     groups: tuple[GroupConfig, ...]
     xmltv_providers: tuple[XmltvProviderConfig, ...] = ()
     tmdb: TmdbConfig | None = None
-    qbittorrent: QBittorrentConfig | None = None
+    torrent: TorrentConfig | None = None
     logger: dict | None = None
     admin: AdminConfig | None = None
 
@@ -461,6 +464,25 @@ def _unique(items, path):
     return tuple(items)
 
 
+def _parse_torrent(root) -> TorrentConfig | None:
+    section = root.section("torrent", default=None)
+    legacy = root.section("qbittorrent", default=None)  # Name of this section before it had a type
+    if legacy is not None:
+        if section is not None:
+            raise ConfigError("qbittorrent: replaced by the torrent section, remove it")
+        section = legacy
+    if section is None:
+        return None
+    # YAML reads an all-digit password as a number: accept it
+    password = section.get("password", (str, int), default=None)
+    return TorrentConfig(
+        type="qbittorrent" if legacy is not None else section.get("type", str, choices=TORRENT_TYPES),
+        uri=section.get("uri", str),
+        username=section.get("username", str, default=None),
+        password=None if password is None else str(password),
+    )
+
+
 def parse_config(data) -> AppConfig:
     root = _Section(data, "")
 
@@ -498,19 +520,10 @@ def parse_config(data) -> AppConfig:
     media_providers = _unique([_parse_media_provider(section) for section in root.sections("media_providers", required=True)], "media_providers")
     provider_names = {provider.name for provider in media_providers}
 
-    qbittorrent = None
-    qbittorrent_section = root.section("qbittorrent", default=None)
-    if qbittorrent_section is not None:
-        # YAML reads an all-digit password as a number: accept it
-        password = qbittorrent_section.get("password", (str, int), default=None)
-        qbittorrent = QBittorrentConfig(
-            uri=qbittorrent_section.get("uri", str),
-            username=qbittorrent_section.get("username", str, default=None),
-            password=None if password is None else str(password),
-        )
+    torrent = _parse_torrent(root)
     for index, provider in enumerate(media_providers):
-        if provider.download and qbittorrent is None:
-            raise ConfigError(f"media_providers[{index}].download: needs the qbittorrent section")
+        if provider.download and torrent is None:
+            raise ConfigError(f"media_providers[{index}].download: needs the torrent section")
 
     groups = _unique([_parse_group(section, provider_names) for section in root.sections("groups", required=True)], "groups")
 
@@ -522,7 +535,7 @@ def parse_config(data) -> AppConfig:
         groups=groups,
         xmltv_providers=_unique([_parse_xmltv_provider(section) for section in root.sections("xmltv_providers")], "xmltv_providers"),
         tmdb=tmdb,
-        qbittorrent=qbittorrent,
+        torrent=torrent,
         logger=root.data.get("logger"),
         admin=_parse_admin(root.section("admin", default=None)),
     )

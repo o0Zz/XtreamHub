@@ -72,12 +72,12 @@ http_proxy_server:
     # trusted_proxies: ["172.22.0.0/16"]
 
 # Web administration, on its own port. Keep it private (local network). Hash: python -m xtreamhub -hash-password
-admin:
-    bind_addr: "0.0.0.0"
-    bind_port: 8082
-    users:
-      - username: "admin"
-        password_hash: "scrypt$..."
+# admin:
+#     bind_addr: "0.0.0.0"
+#     bind_port: 8082
+#     users:
+#       - username: "admin"
+#         password_hash: "scrypt$..."
 
 xmltv_providers:
   - name: "xmltv_iptv1"
@@ -121,23 +121,22 @@ media_providers:
   # - name: "c411_top_movies"
   #   type: "c411"
   #   api_key: "YOUR_C411_API_KEY"
-  #   download: true                           # playing a movie sends its torrent to qbittorrent (section below)
-  #                                            # and shows "Added to download". Each one is a real download (ratio)
-  #   refresh_period_seconds: 86400            # 86400 when not set
+  #   download: true                           # playing a movie sends its torrent to the torrent client (section below)
+  #                                            # and shows the progress. Each one is a real download (ratio)
+  #   refresh_period_seconds: 86400            # 3600 when not set
   #   query:                                   # parameters of GET /api/torrents, the ones of the web site listing
   #     category: 1                            # 1: Films & Vidéos, ids in https://c411.org/user/integrations/guide (Référence)
   #     subcategory: 6                         # 6: Film, 7: Série TV, 1: Animation...
   #     sortBy: "seeders"                      # default seeders, desc, 100 per page
   #     perPage: 100
 
-# qBittorrent receiving the torrents of the providers with "download: true" (Web UI enabled).
-# Point save_path to a folder a filesystem provider watches: the finished movie appears in its group.
-# qbittorrent:
+# Torrent client receiving the torrents of the providers with "download: true" (Web UI enabled).
+# The files go to its default save path: a filesystem provider watching it publishes the finished movies.
+# torrent:
+#   type: "qbittorrent"
 #   uri: "http://192.168.1.10:8080"
 #   username: "admin"                        # leave username out when qBittorrent lets this host in without login
 #   password: "qbittorrent-password"
-#   save_path: "/downloads/movies"           # as qBittorrent sees it, not set: its default save path
-#   category: "xtreamhub"                    # qBittorrent category given to the torrents
 
 groups:
   - name: "local_movies"

@@ -41,7 +41,7 @@ xtreamhub/
   streams.py         LimitedStream (connection accounting)
   livemessage.py     LiveMessageStream: live ffmpeg video showing the text of a MessageSession (progress)
   refreshprogress.py RefreshProgress: the MessageSession of the "Refresh" movie
-  downloads.py       TorrentDownloader: a played c411 media -> its torrent in qBittorrent, message shown
+  downloads.py       TorrentDownloader: a played c411 media -> its torrent in the torrent client, progress shown
   media.py           MediaBase, MediaMetadata (dataclass), MediaType / MediaGenre (enums)
   filters.py         FilterName / Category / Genre / Year / Type on a shared base
   orders.py          OrderName / Rate / Year on a shared base
@@ -49,7 +49,8 @@ xtreamhub/
   providers/         ProviderBase (base.py) + filesystem, m3u, xtreamcode, c411 (tracker JSON API)
   epg/               model.py, parser.py (XMLTV), provider.py (EPG providers)
   metadata/          MetadataResolver (cache + sources), tmdb / allocine / imdb sources
-  utils/             httpclient, qbittorrent, connectionlimiter, redact, stopwatch, m3u, filenameparser, sqlitedict (vendored), threadstoppable
+  torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py)
+  utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, sqlitedict (vendored), threadstoppable
 tests/               unit tests, fakes.py holds the shared test doubles
 xtreamcodeserver/    git submodule: the HTTP server library, own repository and tests
 config/example.yaml  the only tracked configuration, config/*.yaml is git-ignored
@@ -104,9 +105,10 @@ config/example.yaml  the only tracked configuration, config/*.yaml is git-ignore
 - xtreamcode provider with `method: api` does not load series (needs one request per serie), use `m3u`.
 - TLS and proxy settings of `http_client` apply to the background requests, not to the streams (the library
   opens them itself).
-- c411 provider: with `download: true` playing a media sends its torrent to qBittorrent (`downloads.py`,
-  `utils/qbittorrent.py`) and shows the result in a LiveMessageStream; without, the stream redirects to the
-  page of the torrent. No download progress yet. The .torrent comes from the Torznab link (`api?t=get`, key in
+- c411 provider: with `download: true` playing a media sends its torrent to the torrent client (`downloads.py`,
+  `torrent/`) and shows the progress in a LiveMessageStream; without, the stream redirects to the page of the
+  torrent. The client is asked only while a player watches. A torrent sent or seen that is gone from the client counts
+  as finished (also when it was removed by hand), remembered in memory only. The .torrent comes from the Torznab link (`api?t=get`, key in
   the URL, redacted by HTTPClient). The listing reads
   `/api/torrents` (the JSON API of the web site) with the API key as a Bearer token: this works but the site
   only documents the key for Torznab and `/api/user/profile`. Torznab is the fallback if it stops working.

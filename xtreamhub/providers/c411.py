@@ -1,7 +1,7 @@
 """Torrents listed by the c411 tracker, read with one call to its JSON API (the one its web site uses).
 
 The media are displayed (title, poster, synopsis...). With a downloader, playing one sends its torrent to
-qBittorrent and shows the result; without, its stream redirects to the page of the torrent on the site.
+the torrent client and shows the progress; without, its stream redirects to the page of the torrent on the site.
 """
 import datetime
 import logging
@@ -38,7 +38,7 @@ class ProviderC411(ProviderBase):
         api_key: key created on <uri>/user/integrations, scope "Torznab/RSS (lecture)".
         query: parameters of GET /api/torrents (category, sortBy, perPage...), on top of DEFAULT_QUERY.
         metadata_resolver: only asked for the media the site gives no poster for.
-        downloader: downloads.TorrentDownloader, playing a media then sends its torrent to qBittorrent.
+        downloader: downloads.TorrentDownloader, playing a media then sends its torrent to the torrent client.
             None: playing a media opens the page of its torrent.
         """
         _LOGGER.info(f"Loading media_provider c411 => {redact_url(uri)}")

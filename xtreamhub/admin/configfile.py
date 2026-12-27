@@ -9,7 +9,7 @@ import threading
 
 import yaml
 from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedSeq
+from ruamel.yaml.comments import CommentedMap, CommentedSeq
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
@@ -38,7 +38,7 @@ LISTS = {
 SETTINGS = {
     "global": frozenset(["movie_parser", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
-    "qbittorrent": frozenset(["uri", "username", "password"]),
+    "torrent": frozenset(["type", "uri", "username", "password"]),
 }
 
 
@@ -159,7 +159,26 @@ def _delete_item(data: dict, section: str, name: str) -> None:
     items.remove(target)
 
 
+def _rename_qbittorrent(data: dict) -> None:
+    """The "qbittorrent" section of older files becomes "torrent", at the same place, with its comments."""
+    section = data.get("qbittorrent")
+    if section is None or data.get("torrent") is not None:
+        return
+    data.pop("torrent", None)
+    if isinstance(data, CommentedMap):
+        data.insert(list(data).index("qbittorrent"), "torrent", section)
+        if "qbittorrent" in data.ca.items:
+            data.ca.items["torrent"] = data.ca.items.pop("qbittorrent")
+        section.insert(0, "type", _to_yaml("qbittorrent"))
+    else:
+        data["torrent"] = section
+        section["type"] = "qbittorrent"
+    del data["qbittorrent"]
+
+
 def _save_settings(data: dict, settings: dict) -> None:
+    if "torrent" in settings:
+        _rename_qbittorrent(data)
     for name, changes in settings.items():
         if changes is None:
             if data.get(name) is not None:
@@ -193,6 +212,7 @@ class ConfigFile:
         """What the administration can edit, without the secrets. `version` is to be given back when saving."""
         text, version = self.__read()
         data = yaml.safe_load(text)
+        _rename_qbittorrent(data)
         answer = {"version": version}
         for section, (_path, _key, allowed) in LISTS.items():
             answer[section] = [{key: _to_json(key, value) for key, value in item.items() if key in allowed} for item in _items_of(data, section)]

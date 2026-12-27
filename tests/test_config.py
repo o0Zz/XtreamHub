@@ -155,19 +155,31 @@ def test_c411_provider():
         parse_config(data)
 
 
-def test_c411_download_needs_qbittorrent():
+def test_c411_download_needs_a_torrent_client():
     data = copy.deepcopy(MINIMAL)
     data["media_providers"].append({"name": "c411", "type": "c411", "api_key": "key", "download": True})
 
-    with pytest.raises(ConfigError, match=r"media_providers\[2\].download: needs the qbittorrent section"):
+    with pytest.raises(ConfigError, match=r"media_providers\[2\].download: needs the torrent section"):
         parse_config(data)
 
-    data["qbittorrent"] = {"uri": "http://nas:8080", "username": "admin", "password": 1234}
+    data["torrent"] = {"type": "qbittorrent", "uri": "http://nas:8080", "username": "admin", "password": 1234}
     config = parse_config(data)
 
     assert config.media_providers[-1].download is True
-    assert config.qbittorrent.password == "1234"  # An all-digit password read as a number
-    assert parse_config(MINIMAL).qbittorrent is None
+    assert config.torrent.password == "1234"  # An all-digit password read as a number
+    assert parse_config(MINIMAL).torrent is None
+
+    # Name of the section before it had a type
+    data["qbittorrent"] = {key: value for key, value in data["torrent"].items() if key != "type"}
+    with pytest.raises(ConfigError, match="qbittorrent: replaced by the torrent section"):
+        parse_config(data)
+    del data["torrent"]
+    assert parse_config(data).torrent == config.torrent
+
+    del data["qbittorrent"]
+    data["torrent"] = {"type": "other", "uri": "http://nas:8080"}
+    with pytest.raises(ConfigError, match=r"torrent\.type: unknown value 'other'"):
+        parse_config(data)
 
 
 def test_a_folder_is_listed_periodically_unless_a_period_is_given():

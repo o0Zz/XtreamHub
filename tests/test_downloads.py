@@ -1,76 +1,171 @@
 import logging
+import time
 
-from xtreamhub.downloads import TorrentDownload, TorrentDownloader
+import pytest
+
+from xtreamhub.downloads import APPEAR_SECONDS, TorrentDownload, TorrentDownloader, progress_text
 from xtreamhub.livemessage import LiveMessageStream
+from xtreamhub.torrent import TorrentClientBase, TorrentError, TorrentStatus
 from xtreamhub.utils.httpclient import HTTPError
-from xtreamhub.utils.qbittorrent import QBittorrentError
 
 from .fakes import FakeHTTPClient
 
 TORRENT_URL = "https://c411.org/api?t=get&id=abc&apikey=the-key"
 
 
-class FakeQBittorrent:
-    def __init__(self, torrents=(), error=None):
-        self.torrents = set(torrents)
+class FakeClient(TorrentClientBase):
+    HAS_STATUS = True
+
+    def __init__(self, error=None):
+        self.torrents = {}
         self.error = error
         self.added = []
 
-    def has_torrent(self, infohash):
+    def get_status(self, infohash):
         if self.error:
             raise self.error
-        return infohash in self.torrents
+        return self.torrents.get(infohash)
 
-    def add_torrent(self, torrent, filename):
+    def add(self, torrent, filename):
+        if self.error:
+            raise self.error
         self.added.append((torrent, filename))
-        self.torrents.add(filename.removesuffix(".torrent"))
+        self.torrents[filename.removesuffix(".torrent")] = TorrentStatus(0.0)
         return True
 
-    def close(self):
-        pass
+
+class SendOnlyClient(FakeClient):
+    HAS_STATUS = False
+
+    def get_status(self, infohash):
+        raise AssertionError("not available")
 
 
-def make_downloader(qbittorrent, routes=None):
+class Clock:
+    now = 1000.0
+
+    def __call__(self):
+        return self.now
+
+
+def make_downloader(client, routes=None, clock=time.monotonic):
     http_client = FakeHTTPClient(routes if routes is not None else {("/api", None): "d8:announce"})
-    return TorrentDownloader(qbittorrent, http_client), http_client
+    return TorrentDownloader(client, http_client, clock=clock), http_client
 
 
 def test_the_torrent_is_fetched_then_added_once():
-    qbittorrent = FakeQBittorrent()
-    downloader, http_client = make_downloader(qbittorrent)
+    client = FakeClient()
+    downloader, http_client = make_downloader(client)
 
-    assert downloader.download("abc", TORRENT_URL) == "Added to download"
-    assert downloader.download("abc", TORRENT_URL) == "Already in download"
+    assert downloader.download("abc", TORRENT_URL) == ("Added to download", False)
+    client.torrents["abc"] = TorrentStatus(0.42, 8_500_000, 360)
+    assert downloader.download("abc", TORRENT_URL) == ("Downloading 42%\n8.5 MB/s - 6 min left", False)
 
-    assert qbittorrent.added == [(b"d8:announce", "abc.torrent")]
+    assert client.added == [(b"d8:announce", "abc.torrent")]
     assert len(http_client.requests) == 1  # Not fetched again for the second click
     assert http_client.requests[0][1] == {"t": "get", "id": "abc", "apikey": "the-key"}
 
 
+def test_a_finished_torrent_removed_by_the_client_is_not_downloaded_again():
+    client = FakeClient()
+    downloader, _ = make_downloader(client)
+    downloader.download("abc", TORRENT_URL)
+    assert downloader.follow("abc") == ("Downloading 0%\nwaiting for sources", False)
+
+    client.torrents.clear()
+
+    assert downloader.follow("abc") == ("Download finished", True)
+    assert downloader.download("abc", TORRENT_URL) == ("Already downloaded", True)
+    assert len(client.added) == 1
+
+
+def test_a_finished_torrent_kept_by_the_client():
+    client = FakeClient()
+    client.torrents["abc"] = TorrentStatus(1.0)
+    downloader, _ = make_downloader(client)
+
+    assert downloader.follow("abc") == ("Download finished", True)
+    assert downloader.download("abc", TORRENT_URL) == ("Already downloaded", True)
+    assert not client.added
+
+
+def test_a_torrent_just_added_can_take_time_to_appear():
+    client, clock = FakeClient(), Clock()
+    downloader, _ = make_downloader(client, clock=clock)
+    downloader.download("abc", TORRENT_URL)
+    client.torrents.clear()
+
+    assert downloader.follow("abc") == ("Added to download", False)
+    assert downloader.download("abc", TORRENT_URL) == ("Added to download", False)
+    clock.now += APPEAR_SECONDS
+    assert downloader.follow("abc") == ("Download finished", True)
+    assert len(client.added) == 1
+
+
+def test_a_client_without_status_only_receives_the_torrent():
+    client = SendOnlyClient()
+    downloader, _ = make_downloader(client)
+
+    assert downloader.download("abc", TORRENT_URL) == ("Added to download", True)
+    assert downloader.download("abc", TORRENT_URL) == ("Already in download", True)
+    assert len(client.added) == 1
+
+
+@pytest.mark.parametrize("status, text", [
+    (TorrentStatus(0.999, 1_000_000, 45), "Downloading 99%\n1.0 MB/s - 45 s left"),
+    (TorrentStatus(0.1, 1_000_000, 3900), "Downloading 10%\n1.0 MB/s - 1 h 05 left"),
+    (TorrentStatus(0.1, 1_000_000), "Downloading 10%\n1.0 MB/s"),
+    (TorrentStatus(0.1, note="paused"), "Downloading 10%\npaused"),
+])
+def test_progress_text(status, text):
+    assert progress_text(status) == text
+
+
 def test_failures_are_told_to_the_player_without_secret(caplog):
     with caplog.at_level(logging.INFO):
-        down, _ = make_downloader(FakeQBittorrent(error=QBittorrentError("qBittorrent unreachable (ConnectTimeout)")))
-        assert down.download("abc", TORRENT_URL) == "Download failed\nqBittorrent unreachable (ConnectTimeout)"
+        down, _ = make_downloader(FakeClient(error=TorrentError("qBittorrent unreachable (ConnectTimeout)")))
+        assert down.download("abc", TORRENT_URL) == ("Download failed\nqBittorrent unreachable (ConnectTimeout)", True)
+        assert down.follow("abc") == ("Added to download, progress unknown\nqBittorrent unreachable (ConnectTimeout)", True)
 
-        missing, _ = make_downloader(FakeQBittorrent(), routes={("/api", None): HTTPError("GET https://c411.org/api?apikey=***: HTTP status 404", 404)})
-        assert missing.download("abc", TORRENT_URL) == "Download failed\nunable to get the .torrent"
+        missing, _ = make_downloader(FakeClient(), routes={("/api", None): HTTPError("GET https://c411.org/api?apikey=***: HTTP status 404", 404)})
+        assert missing.download("abc", TORRENT_URL) == ("Download failed\nunable to get the .torrent", True)
 
     assert "the-key" not in caplog.text
 
 
-def test_the_session_tells_the_title_then_the_result():
-    downloader, _ = make_downloader(FakeQBittorrent())
+def wait_for(condition):
+    end = time.monotonic() + 5
+    while not condition():
+        assert time.monotonic() < end
+        time.sleep(0.01)
 
-    session = TorrentDownload(downloader, "Michael", "abc", TORRENT_URL, None)
-    assert session.text() in ("Michael\n\nAdding to download...", "Michael\n\nAdded to download")
-    assert session.wait(timeout=5)
 
-    assert session.is_done()
-    assert session.text() == "Michael\n\nAdded to download"
+def test_the_session_follows_the_download_until_its_end():
+    client = FakeClient()
+    downloader, _ = make_downloader(client)
+
+    session = TorrentDownload(downloader, "Michael", "abc", TORRENT_URL, None, poll_seconds=0.01)
+    assert session.wait(timeout=5) is False  # Something to show, not the end
+    client.torrents["abc"] = TorrentStatus(0.5, note="paused")
+    wait_for(lambda: session.text() == "Michael\n\nDownloading 50%\npaused")
+    client.torrents.clear()
+    wait_for(session.is_done)
+
+    assert session.text() == "Michael\n\nDownload finished"
+
+
+def test_a_download_nobody_watches_is_not_followed_anymore():
+    client = FakeClient()
+    downloader, _ = make_downloader(client)
+
+    session = TorrentDownload(downloader, "Michael", "abc", TORRENT_URL, None, poll_seconds=0.01, unwatched_seconds=0.05)
+
+    wait_for(session.is_done)
+    assert "abc" in client.torrents  # The download itself goes on
 
 
 def test_an_unexpected_error_ends_the_session_as_failed():
-    downloader, _ = make_downloader(FakeQBittorrent(error=RuntimeError("bug")))
+    downloader, _ = make_downloader(FakeClient(error=RuntimeError("bug")))
 
     session = TorrentDownload(downloader, "Michael", "abc", TORRENT_URL, None)
 
@@ -79,13 +174,13 @@ def test_an_unexpected_error_ends_the_session_as_failed():
 
 
 def test_message_stream_starts_a_download_when_played():
-    qbittorrent = FakeQBittorrent()
-    downloader, _ = make_downloader(qbittorrent)
+    client = FakeClient()
+    downloader, _ = make_downloader(client)
 
     stream = downloader.message_stream("Michael", "abc", TORRENT_URL)
     assert isinstance(stream, LiveMessageStream)
     assert "the-key" not in stream.get_uri()
 
     session = stream.m_starter.get()  # What opening the stream does
-    assert session.wait(timeout=5)
-    assert qbittorrent.added
+    session.wait(timeout=5)
+    assert client.added
