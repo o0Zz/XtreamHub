@@ -36,7 +36,24 @@ def test_command_escapes_the_paths_given_to_drawtext():
     assert drawtext.startswith("drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':textfile='C\\:/Temp/status.txt':reload=1")
     assert "expansion=none" in drawtext  # A "42 %" is shown as is
     assert command[-3:] == ["-f", "mpegts", "pipe:1"]
+    assert command.count("-readrate_initial_burst") == 2  # Video and sound: fills the buffer of the player at once
     assert "fontfile" not in build_command("ffmpeg", "/tmp/status.txt", None)[command.index("-vf") + 1]
+
+
+@needs_ffmpeg
+def test_a_quick_action_shows_its_result_from_the_first_image():
+    class QuickSession(Session):
+        def wait(self, timeout):
+            self.done, self.texts = True, ["Added to download"]
+            return True
+
+    stream = LiveMessageStream(QuickSession, linger_seconds=20)
+    assert stream.open("/movie/x", {}) is True
+    try:
+        with open(stream.m_text_file, encoding="utf-8") as text:
+            assert text.read() == "Added to download"
+    finally:
+        stream.close()
 
 
 def test_font_of_the_configuration_first():

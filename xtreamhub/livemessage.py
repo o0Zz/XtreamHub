@@ -24,7 +24,12 @@ _LOGGER = logging.getLogger(__name__)
 # less than this delay join the same session instead of starting the action again
 REUSE_SECONDS = 15.0
 # The result stays on screen this long once the action is done, then the stream ends
-LINGER_SECONDS = 10.0
+LINGER_SECONDS = 20.0
+# Video sent at once when the stream opens. A player shows nothing before it has buffered several seconds: made in
+# real time only, a short message was over before its first image. The text on screen is late by as much.
+BURST_SECONDS = 10
+# An action over in less than this delay shows its result from the first image
+QUICK_RESULT_SECONDS = 2.0
 # Safety net: a session that never ends (stuck action) stops the stream after this delay
 MAX_SECONDS = 600.0
 # How often the text is asked to the session
@@ -40,6 +45,10 @@ FONT_CANDIDATES = (
 
 class MessageSession:
     """What a LiveMessageStream shows: the progress of one action. Called from the stream threads."""
+
+    def wait(self, timeout: float) -> bool:
+        """Wait for the end of an action that is usually quick. Returns is_done(). Default: no wait."""
+        return self.is_done()
 
     def text(self) -> str:
         raise NotImplementedError("Must be implemented by Subclasses !")
@@ -61,15 +70,16 @@ def _escape_filter_value(value: str) -> str:
 
 
 def build_command(ffmpeg: str, text_file: str, font_file: str | None) -> list:
-    """ffmpeg command writing to stdout, in real time, a black 720p video showing the text of `text_file`."""
+    """ffmpeg command writing to stdout, in real time after a first burst, a black 720p video showing the text of `text_file`."""
     drawtext = [f"textfile='{_escape_filter_value(text_file)}'", "reload=1", "expansion=none",
                 "fontcolor=white", "fontsize=40", "line_spacing=16", "x=(w-text_w)/2", "y=(h-text_h)/2"]
     if font_file:
         drawtext.insert(0, f"fontfile='{_escape_filter_value(font_file)}'")
 
+    real_time = ["-re", "-readrate_initial_burst", str(BURST_SECONDS)]
     return [ffmpeg, "-hide_banner", "-loglevel", "error", "-nostdin",
-            "-re", "-f", "lavfi", "-i", "color=c=black:s=1280x720:r=10",
-            "-re", "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
+            *real_time, "-f", "lavfi", "-i", "color=c=black:s=1280x720:r=10",
+            *real_time, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
             "-vf", "drawtext=" + ":".join(drawtext),
             # zerolatency: every frame leaves at once, the player sees the text change when it changes
             "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage,zerolatency", "-pix_fmt", "yuv420p", "-g", "20",
@@ -143,6 +153,7 @@ class LiveMessageStream(IXTreamCodeStream):
 
     def open(self, http_req_path: str, http_req_headers: dict) -> bool:
         session = self.m_starter.get()
+        session.wait(QUICK_RESULT_SECONDS)
 
         fd, self.m_text_file = tempfile.mkstemp(prefix="ozxtream-", suffix=".txt")
         os.close(fd)
