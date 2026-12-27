@@ -167,8 +167,6 @@ def test_c411_download_needs_qbittorrent():
 
     assert config.media_providers[-1].download is True
     assert config.qbittorrent.password == "1234"  # An all-digit password read as a number
-    assert config.qbittorrent.save_path is None
-    assert config.qbittorrent.category == "xtreamhub"
     assert parse_config(MINIMAL).qbittorrent is None
 
 

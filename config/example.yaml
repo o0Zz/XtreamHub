@@ -130,13 +130,11 @@ media_providers:
   #     perPage: 100
 
 # qBittorrent receiving the torrents of the providers with "download: true" (Web UI enabled).
-# Point save_path to a folder a filesystem provider watches: the finished movie appears in its group.
+# The files go to its default save path: a filesystem provider watching it publishes the finished movies.
 # qbittorrent:
 #   uri: "http://192.168.1.10:8080"
 #   username: "admin"                        # leave username out when qBittorrent lets this host in without login
 #   password: "qbittorrent-password"
-#   save_path: "/downloads/movies"           # as qBittorrent sees it, not set: its default save path
-#   category: "xtreamhub"                    # qBittorrent category given to the torrents
 
 groups:
   - name: "local_movies"

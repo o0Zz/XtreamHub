@@ -21,8 +21,8 @@ class FakeQBittorrent:
             raise self.error
         return infohash in self.torrents
 
-    def add_torrent(self, torrent, filename, save_path=None, category=None):
-        self.added.append((torrent, filename, save_path, category))
+    def add_torrent(self, torrent, filename):
+        self.added.append((torrent, filename))
         self.torrents.add(filename.removesuffix(".torrent"))
         return True
 
@@ -32,7 +32,7 @@ class FakeQBittorrent:
 
 def make_downloader(qbittorrent, routes=None):
     http_client = FakeHTTPClient(routes if routes is not None else {("/api", None): "d8:announce"})
-    return TorrentDownloader(qbittorrent, http_client, "/downloads/movies", "xtreamhub"), http_client
+    return TorrentDownloader(qbittorrent, http_client), http_client
 
 
 def test_the_torrent_is_fetched_then_added_once():
@@ -42,7 +42,7 @@ def test_the_torrent_is_fetched_then_added_once():
     assert downloader.download("abc", TORRENT_URL) == "Added to download"
     assert downloader.download("abc", TORRENT_URL) == "Already in download"
 
-    assert qbittorrent.added == [(b"d8:announce", "abc.torrent", "/downloads/movies", "xtreamhub")]
+    assert qbittorrent.added == [(b"d8:announce", "abc.torrent")]
     assert len(http_client.requests) == 1  # Not fetched again for the second click
     assert http_client.requests[0][1] == {"t": "get", "id": "abc", "apikey": "the-key"}
 

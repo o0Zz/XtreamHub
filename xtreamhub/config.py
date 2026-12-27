@@ -161,8 +161,6 @@ class QBittorrentConfig:
     uri: str
     username: str | None = None      # None: qBittorrent lets this host in without login
     password: str | None = None
-    save_path: str | None = None     # None: the default save path of qBittorrent
-    category: str | None = "xtreamhub"
 
 
 @dataclass(frozen=True)
@@ -509,8 +507,6 @@ def parse_config(data) -> AppConfig:
             uri=qbittorrent_section.get("uri", str),
             username=qbittorrent_section.get("username", str, default=None),
             password=None if password is None else str(password),
-            save_path=qbittorrent_section.get("save_path", str, default=None),
-            category=qbittorrent_section.get("category", str, default="xtreamhub"),
         )
     for index, provider in enumerate(media_providers):
         if provider.download and qbittorrent is None:

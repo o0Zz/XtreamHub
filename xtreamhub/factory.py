@@ -82,8 +82,7 @@ def build_torrent_downloader(config, http_client):
     from .downloads import TorrentDownloader
     from .utils.qbittorrent import QBittorrentClient
     qbittorrent = QBittorrentClient(config.qbittorrent.uri, config.qbittorrent.username, config.qbittorrent.password, config.http_client.verify_https)
-    return TorrentDownloader(qbittorrent, http_client, config.qbittorrent.save_path, config.qbittorrent.category,
-                             ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
+    return TorrentDownloader(qbittorrent, http_client, ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
 
 
 def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefresh_done_cb, proxy_registry, http_client, limiter=None, downloader=None):

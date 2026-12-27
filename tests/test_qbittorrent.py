@@ -36,13 +36,13 @@ def test_login_once_then_ask_and_add():
     })
 
     assert client.has_torrent("ABCDEF") is False
-    assert client.add_torrent(b"d8:announce", "abcdef.torrent", "/downloads/movies", "xtreamhub") is True
+    assert client.add_torrent(b"d8:announce", "abcdef.torrent") is True
 
     assert [path for _, path, _ in client.calls] == ["/api/v2/auth/login", "/api/v2/torrents/info", "/api/v2/torrents/add"]
     assert client.calls[0][2]["data"] == {"username": "admin", "password": "secret"}
     assert client.calls[1][2]["params"] == {"hashes": "abcdef"}
     add = client.calls[2][2]
-    assert add["data"] == {"savepath": "/downloads/movies", "category": "xtreamhub"}
+    assert "data" not in add  # Its default folder, no category
     assert add["files"]["torrents"] == ("abcdef.torrent", b"d8:announce", "application/x-bittorrent")
 
 

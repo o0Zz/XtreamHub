@@ -40,10 +40,9 @@ class QBittorrentClient:
         except ValueError:
             raise QBittorrentError("unexpected answer of qBittorrent") from None
 
-    def add_torrent(self, torrent: bytes, filename: str, save_path: str | None = None, category: str | None = None) -> bool:
-        """Add the content of a .torrent file. Returns False when qBittorrent already has it."""
-        data = {key: value for key, value in (("savepath", save_path), ("category", category)) if value}
-        response = self.__request("POST", "/api/v2/torrents/add", data=data,
+    def add_torrent(self, torrent: bytes, filename: str) -> bool:
+        """Add the content of a .torrent file, saved in the default folder of qBittorrent. Returns False when qBittorrent already has it."""
+        response = self.__request("POST", "/api/v2/torrents/add",
                                   files={"torrents": (filename, torrent, "application/x-bittorrent")}, accepted=(409,))
         if response.status_code == 409:
             return False  # qBittorrent 5: the torrent is already there

@@ -78,8 +78,8 @@ number yours allows (if unsure: 1).
    qBittorrent and the video tells the result: "Added to download", "Already in download" or "Download failed"
    with the reason. A movie played twice is never added twice. Each one is a real download: it counts on your
    c411 ratio.
- - Point `qbittorrent.save_path` to a folder a filesystem provider watches: the movie appears in its group once
-   downloaded.
+ - The files go to the default save path of qBittorrent. When a filesystem provider watches that folder, the movie
+   appears in its group once downloaded.
 
 ## Metadata cache
 
@@ -166,7 +166,7 @@ Rights of a user, also available by hand in `http_proxy_server.credentials`:
 XtreamHub is the new name of ozxtreamcodeserver. In an existing configuration:
 - logging handler: `ozxtreamcodeserver.ozRotatingFileHandler` becomes `xtreamhub.RotatingFileHandler`
 - logger names: `ozxtreamcodeserver` becomes `xtreamhub`
-- the default qBittorrent category is now `xtreamhub` (set `qbittorrent.category` to keep the old one)
+- `qbittorrent.save_path` and `qbittorrent.category` are gone (ignored when present): the defaults of qBittorrent apply
 - module and image: `python -m xtreamhub`, `docker build . -t xtreamhub:latest`
 
 The metadata cache (`cache_db`) can be kept as is.

@@ -427,8 +427,6 @@ const SETTINGS = {
     { key: "uri", label: "Address", type: "text", placeholder: "http://qbittorrent:8080", help: "Empty: qBittorrent is not used" },
     { key: "username", label: "Username", type: "text", help: "Empty: no login needed from this host" },
     { key: "password", label: "Password", type: "password" },
-    { key: "save_path", label: "Download folder", type: "text", help: "As qBittorrent sees it. A folder provider watching it publishes the finished movies." },
-    { key: "category", label: "Category in qBittorrent", type: "text", placeholder: "xtreamhub" },
   ],
 };
 
@@ -572,7 +570,7 @@ async function downloadsPage() {
   config = await api("/api/config");
   const fields = buildFields(SETTINGS.qbittorrent, config.qbittorrent);
   return settingsForm([card("qBittorrent", "downloads", null,
-    el("p", { className: "muted" }, "Receives the torrents of the c411 providers that download what is played."), fields.element)],
+    el("p", { className: "muted" }, "Receives the torrents of the c411 providers that download what is played. The files go to its default folder: a folder provider watching it publishes the finished movies."), fields.element)],
   () => { const values = fields.get(); return { qbittorrent: values.uri ? values : null }; });
 }
 

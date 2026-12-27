@@ -1,7 +1,7 @@
 """Download of a torrent asked from a player: playing a c411 movie sends its torrent to qBittorrent.
 
 The player sees a LiveMessageStream telling what happened ("Added to download"...). The finished file lands in
-the save path of qBittorrent: a filesystem provider watching that folder publishes it.
+the default save path of qBittorrent: a filesystem provider watching that folder publishes it.
 """
 import logging
 import threading
@@ -44,13 +44,10 @@ class TorrentDownload(MessageSession):
 class TorrentDownloader:
     """Sends torrents to qBittorrent. Shared by the providers whose media can be downloaded."""
 
-    def __init__(self, qbittorrent, http_client, save_path: str | None = None, category: str | None = None,
-                 ffmpeg: str = "ffmpeg", font_file: str | None = None):
+    def __init__(self, qbittorrent, http_client, ffmpeg: str = "ffmpeg", font_file: str | None = None):
         """qbittorrent: utils.qbittorrent.QBittorrentClient. http_client: downloads the .torrent files."""
         self.m_qbittorrent = qbittorrent
         self.m_http_client = http_client
-        self.m_save_path = save_path
-        self.m_category = category
         self.m_ffmpeg = ffmpeg
         self.m_font_file = font_file
 
@@ -71,7 +68,7 @@ class TorrentDownloader:
                 return "Already in download"
 
             torrent = self.m_http_client.get_bytes(torrent_url, limiter)
-            added = self.m_qbittorrent.add_torrent(torrent, f"{infohash}.torrent", self.m_save_path, self.m_category)
+            added = self.m_qbittorrent.add_torrent(torrent, f"{infohash}.torrent")
         except QBittorrentError as e:
             _LOGGER.error(f"Download of {infohash}: {e}")
             return f"Download failed\n{e}"

@@ -38,7 +38,7 @@ LISTS = {
 SETTINGS = {
     "global": frozenset(["movie_parser", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
-    "qbittorrent": frozenset(["uri", "username", "password", "save_path", "category"]),
+    "qbittorrent": frozenset(["uri", "username", "password"]),
 }
 
 
