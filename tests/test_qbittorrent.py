@@ -46,6 +46,12 @@ def test_login_once_then_ask_and_add():
     assert add["files"]["torrents"] == ("abcdef.torrent", b"d8:announce", "application/x-bittorrent")
 
 
+def test_login_of_recent_versions_answers_no_text():
+    client = client_answering({"/api/v2/auth/login": [Response(204, "")], "/api/v2/torrents/info": [Response(200, "[]")]})
+
+    assert client.has_torrent("abc") is False
+
+
 def test_an_expired_session_is_opened_again():
     client = client_answering({
         "/api/v2/auth/login": [Response(200, "Ok.")],
@@ -67,6 +73,7 @@ def test_no_login_when_qbittorrent_lets_the_host_in():
 
 @pytest.mark.parametrize("answers, message", [
     ({"/api/v2/auth/login": [Response(200, "Fails.")]}, "refused the login"),
+    ({"/api/v2/auth/login": [Response(401, "Unauthorized")]}, "refused the login"),
     ({"/api/v2/auth/login": [Response(403, "")]}, "banned"),
     ({"/api/v2/auth/login": [requests.exceptions.ConnectTimeout("http://nas:8080 password=secret")]}, r"unreachable \(ConnectTimeout\)"),
     ({"/api/v2/auth/login": [Response()], "/api/v2/torrents/add": [Response(200, "Fails.")]}, "refused the torrent"),

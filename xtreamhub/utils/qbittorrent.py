@@ -80,7 +80,8 @@ class QBittorrentClient:
         response = self.__send("POST", "/api/v2/auth/login", data={"username": self.m_username, "password": self.m_password or ""})
         if response.status_code == 403:
             raise QBittorrentError("qBittorrent banned this address (too many failed logins)")
-        if response.status_code // 100 != 2 or response.text.strip() != "Ok.":
+        # Accepted: 200 "Ok." or, recent versions, 204 without text. Refused: 200 "Fails." or, recent versions, 401
+        if response.status_code // 100 != 2 or response.text.strip() not in ("Ok.", ""):
             raise QBittorrentError("qBittorrent refused the login (check username / password)")
         self.m_logged_in = True
         _LOGGER.info(f"Logged in to qBittorrent {self.m_uri}")
