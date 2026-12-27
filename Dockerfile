@@ -65,5 +65,9 @@ ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1
 
+# Shown by the web administration. Last: another version does not build the layers above again
+ARG XTREAMHUB_VERSION=dev
+ENV XTREAMHUB_VERSION=${XTREAMHUB_VERSION}
+
 # Command to run the application.
 CMD [ "python", "-m", "xtreamhub", "-config", "/config/config.yaml" ]

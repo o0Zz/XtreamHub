@@ -124,6 +124,7 @@ media_providers:
   #   download: true                           # playing a movie sends its torrent to the torrent client (section below)
   #                                            # and shows the progress. Each one is a real download (ratio)
   #   refresh_period_seconds: 86400            # 3600 when not set
+  #   pages: 3                                 # pages of the listing to read (1 when not set), one request each
   #   query:                                   # parameters of GET /api/torrents, the ones of the web site listing
   #     category: 1                            # 1: Films & Vidéos, ids in https://c411.org/user/integrations/guide (Référence)
   #     subcategory: 6                         # 6: Film, 7: Série TV, 1: Animation...

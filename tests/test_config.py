@@ -155,6 +155,17 @@ def test_c411_provider():
         parse_config(data)
 
 
+def test_c411_pages():
+    data = copy.deepcopy(MINIMAL)
+    data["media_providers"].append({"name": "c411", "type": "c411", "api_key": "key"})
+    assert parse_config(data).media_providers[-1].pages == 1
+    data["media_providers"][-1]["pages"] = 3
+    assert parse_config(data).media_providers[-1].pages == 3
+    data["media_providers"][-1]["pages"] = 0
+    with pytest.raises(ConfigError, match=r"media_providers\[2\].pages: expected 1 to 20, got 0"):
+        parse_config(data)
+
+
 def test_c411_download_needs_a_torrent_client():
     data = copy.deepcopy(MINIMAL)
     data["media_providers"].append({"name": "c411", "type": "c411", "api_key": "key", "download": True})

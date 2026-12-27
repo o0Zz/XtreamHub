@@ -65,6 +65,7 @@ jobs:
         with:
           context: .
           load: true
+          build-args: XTREAMHUB_VERSION=${{ steps.meta.outputs.version }}
           tags: xtreamhub:test
           cache-from: type=gha
 
@@ -74,6 +75,7 @@ jobs:
           version=$(docker run --rm xtreamhub:test python -c "from importlib.metadata import version; print(version('xtreamcodeserver'))")
           echo "xtreamcodeserver $version"
           test "$version" != "0.0.0"
+          test "$(docker run --rm xtreamhub:test printenv XTREAMHUB_VERSION)" = "${{ steps.meta.outputs.version }}"
 
       - name: Log in to ghcr.io
         if: github.event_name != 'pull_request'
@@ -88,6 +90,7 @@ jobs:
         with:
           context: .
           platforms: linux/amd64,linux/arm64
+          build-args: XTREAMHUB_VERSION=${{ steps.meta.outputs.version }}
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

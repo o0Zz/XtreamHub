@@ -1,4 +1,4 @@
-"""Torrents listed by the c411 tracker, read with one call to its JSON API (the one its web site uses).
+"""Torrents listed by the c411 tracker, read from its JSON API (the one its web site uses).
 
 The media are displayed (title, poster, synopsis...). With a downloader, playing one sends its torrent to
 the torrent client and shows the progress; without, its stream redirects to the page of the torrent on the site.
@@ -6,6 +6,7 @@ the torrent client and shows the progress; without, its stream redirects to the 
 import datetime
 import logging
 import re
+import unicodedata
 import urllib.parse
 
 from xtreamcodeserver.stream.httpredirectstream import XTreamCodeHTTPRedirectStream
@@ -28,11 +29,17 @@ _SEASON_EPISODE = re.compile(r"^S(\d+)E(\d+)$", re.IGNORECASE)
 _EPISODE_IN_NAME = re.compile(r"(?<![a-z0-9])S\d+E\d+(?![0-9])", re.IGNORECASE)
 
 
+def _title_key(title: str) -> str:
+    """The same for every spelling of a title: "Dexter - Résurrection", "Dexter: Resurrection"..."""
+    letters = "".join(char for char in unicodedata.normalize("NFKD", title) if not unicodedata.combining(char))
+    return " ".join(re.findall(r"\w+", letters.casefold())) or title.casefold()
+
+
 class ProviderC411(ProviderBase):
-    """The torrents of one listing of c411 (one request per refresh), with the metadata the site gives for them."""
+    """The torrents of one listing of c411 (one request per page at each refresh), with the metadata the site gives for them."""
 
     def __init__(self, name, uri, api_key, query, filters, metadata_resolver, refresh_period_seconds, onrefresh_done_cb, http_client, limiter=None,
-                 downloader=None):
+                 downloader=None, pages: int = 1):
         """
         uri: address of the site, e.g. https://c411.org
         api_key: key created on <uri>/user/integrations, scope "Torznab/RSS (lecture)".
@@ -40,6 +47,7 @@ class ProviderC411(ProviderBase):
         metadata_resolver: only asked for the media the site gives no poster for.
         downloader: downloads.TorrentDownloader, playing a media then sends its torrent to the torrent client.
             None: playing a media opens the page of its torrent.
+        pages: how many pages of the listing are read.
         """
         _LOGGER.info(f"Loading media_provider c411 => {redact_url(uri)}")
         self.m_uri = uri.rstrip("/")
@@ -48,15 +56,17 @@ class ProviderC411(ProviderBase):
         self.m_http_client = http_client
         self.m_limiter = limiter
         self.m_downloader = downloader
+        self.m_pages = pages
         ProviderBase.__init__(self, name, filters, metadata_resolver, refresh_period_seconds, onrefresh_done_cb)
 
     def _needs_metadata(self, media) -> bool:
         # The site gives what it found on TMDb: another source is only worth asking when it found nothing
         return not media.get_metadata().cover_url
 
-    def _reload(self):
+    def __load_page(self, page: int) -> tuple[list, int]:
+        """Returns the torrents of a page of the listing, and how many pages there are."""
         # The key goes in a header: the URL is logged
-        url = f"{self.m_uri}/api/torrents?{urllib.parse.urlencode(self.m_query)}"
+        url = f"{self.m_uri}/api/torrents?{urllib.parse.urlencode({**self.m_query, 'page': page})}"
         try:
             answer = self.m_http_client.get_json(url, self.m_limiter, self.is_stop_requested, headers={"Authorization": f"Bearer {self.m_api_key}"})
         except HTTPError as e:
@@ -66,9 +76,21 @@ class ProviderC411(ProviderBase):
         torrents = answer.get("data") if isinstance(answer, dict) else None
         if not isinstance(torrents, list):
             raise ProviderError(f"unexpected answer from {url} ({type(answer).__name__})")
+        return torrents, (answer.get("meta") or {}).get("totalPages") or page
+
+    def _reload(self):
+        torrents = []
+        first_page = int(self.m_query["page"])
+        for page in range(first_page, first_page + self.m_pages):
+            self._check_not_stopped()
+            page_torrents, page_count = self.__load_page(page)
+            torrents += page_torrents
+            if page >= page_count:
+                break
 
         media_list = []
         seen = set()
+        titles = {}
         skipped = 0
         for torrent in torrents:
             self._check_not_stopped()
@@ -85,7 +107,10 @@ class ProviderC411(ProviderBase):
             # The same movie is often there in several qualities: the first one (best with the sort asked) is kept.
             # Without a year two homonyms cannot be told apart: both are kept.
             metadata = media.get_metadata()
-            key = (media.get_type(), metadata.title.lower(), metadata.year, metadata.season, metadata.episode)
+            show = (media.get_type(), _title_key(metadata.title), metadata.year)
+            # Players group the episodes by title: one spelling for the whole serie
+            metadata.title = titles.setdefault(show, metadata.title)
+            key = (*show, metadata.season, metadata.episode)
             if not metadata.year:
                 key += (media.get_uri(),)
             if key in seen:

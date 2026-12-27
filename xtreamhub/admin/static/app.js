@@ -372,6 +372,7 @@ const FIELDS = {
     { key: "method", label: "Loading method", type: "select", options: [["api", "api (no series)"], ["m3u", "m3u (with series)"]], when: (value) => value("type") === "xtreamcode" },
     { key: "api_key", label: "API key", type: "password", when: (value) => value("type") === "c411" },
     { key: "download", label: "Playing a movie downloads its torrent (counts on your ratio)", type: "check", when: (value) => value("type") === "c411" },
+    { key: "pages", label: "Pages to read", type: "number", min: 1, placeholder: "1", help: "100 torrents each. The same movie is only listed once, so more pages give more movies", when: (value) => value("type") === "c411" },
     { key: "query", label: "Search parameters", type: "query", help: "key=value, one per line", when: (value) => value("type") === "c411" },
     { key: "refresh_period_seconds", label: "Refresh every", type: "period", help: "Empty: default of this type of provider" },
     { key: "max_connection_count", label: "Connections the provider allows", type: "number", min: 0, help: "0: no limit", when: (value) => ["xtreamcode", "m3u"].includes(value("type")) },
@@ -646,6 +647,7 @@ function showLogin() {
 async function showApp() {
   const session = await api("/api/session");
   $("#weak").hidden = !session.weak_password;
+  $("#version").textContent = session.version;
   $("#login").hidden = true;
   $("#app").hidden = false;
   await showPage();

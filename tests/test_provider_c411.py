@@ -21,9 +21,9 @@ def torrent(name, kind="movie", title=None, year=2026, season_episode=None, info
     }
 
 
-def make_provider(answer, query=None, metadata_resolver=None):
+def make_provider(answer, query=None, metadata_resolver=None, pages=1):
     http_client = FakeHTTPClient({("/api/torrents", None): answer})
-    provider = ProviderC411("c411", "https://c411.org/", "the-key", query, [], metadata_resolver, 3600, None, http_client)
+    provider = ProviderC411("c411", "https://c411.org/", "the-key", query, [], metadata_resolver, 3600, None, http_client, pages=pages)
     return provider, http_client
 
 
@@ -106,6 +106,41 @@ def test_the_same_movie_in_several_releases_is_listed_once_the_first_kept():
     provider.refresh()
 
     assert [media.get_uri()[-40:] for media in provider.get_media_list()] == ["1" * 40, "3" * 40]
+
+
+def test_the_spellings_of_a_title_are_one_serie():
+    provider, _ = make_provider({"data": [
+        torrent("Dexter.S02E07", kind="tv", title="Dexter - Résurrection", season_episode="S02E07", info_hash="1" * 40),
+        torrent("Dexter.S02E07.1080p", kind="tv", title="Dexter: Resurrection", season_episode="S02E07", info_hash="2" * 40),
+        torrent("Dexter.S02E08", kind="tv", title="Dexter : Résurrection", season_episode="S02E08", info_hash="3" * 40),
+    ]})
+
+    provider.refresh()
+
+    assert [(media.get_metadata().title, media.get_metadata().episode) for media in provider.get_media_list()] == [
+        ("Dexter - Résurrection", 7), ("Dexter - Résurrection", 8)]
+
+
+def test_titles_without_letters_are_not_the_same_movie():
+    provider, _ = make_provider({"data": [torrent("a", title="???"), torrent("b", title="!!!")]})
+
+    provider.refresh()
+
+    assert len(provider.get_media_list()) == 2
+
+
+def test_several_pages_make_one_list():
+    def page(query):
+        number = int(query["page"])
+        return {"data": [torrent("Michael", title="Michael"), torrent(f"Movie.{number}", title=f"Movie {number}")], "meta": {"totalPages": 3}}
+    provider, http_client = make_provider(page, pages=2)
+    provider.refresh()
+    assert [media.get_metadata().title for media in provider.get_media_list()] == ["Michael", "Movie 1", "Movie 2"]
+    assert [query["page"] for _, query, _ in http_client.requests] == ["1", "2"]
+
+    provider, http_client = make_provider(page, pages=10)
+    provider.refresh()
+    assert len(http_client.requests) == 3  # Not after the last page
 
 
 def test_homonyms_without_a_year_are_all_kept():

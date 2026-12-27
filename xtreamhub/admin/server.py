@@ -56,7 +56,8 @@ class AdminServer:
         self.m_edit_lock = threading.Lock()
         self.m_restart_check = (None, False)  # (stamp of the file, running configuration) -> answer
         self.m_routes = {
-            ("GET", "/api/session"): lambda user, body: {"username": user, "weak_password": user in self.m_weak_passwords},
+            ("GET", "/api/session"): lambda user, body: {"username": user, "weak_password": user in self.m_weak_passwords,
+                                                           "version": os.environ.get("XTREAMHUB_VERSION") or "dev"},
             ("GET", "/api/status"): self.__status,
             ("GET", "/api/config"): lambda user, body: self.m_file.read(),
             ("POST", "/api/config/save"): self.__save,

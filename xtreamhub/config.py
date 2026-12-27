@@ -28,6 +28,7 @@ DEFAULT_CACHE_MISS_EXPIRATION_SECONDS = 24 * 3600
 # share, change made outside a container): the folder is also listed again at this period.
 DEFAULT_FILESYSTEM_REFRESH_PERIOD_SECONDS = 600
 DEFAULT_C411_URI = "https://c411.org"
+MAX_C411_PAGES = 20  # One request each, at every refresh
 DEFAULT_C411_REFRESH_PERIOD_SECONDS = 3600
 
 
@@ -119,6 +120,7 @@ class MediaProviderConfig:
     api_key: str | None = None                  # c411
     query: dict = field(default_factory=dict)   # c411: parameters of GET /api/torrents
     download: bool = False                      # c411: playing a media sends its torrent to the torrent client
+    pages: int = 1                              # c411: pages of the listing to read, one request each
 
 
 @dataclass(frozen=True)
@@ -348,6 +350,13 @@ def _parse_query(section: _Section) -> dict:
     return {str(key): str(value) for key, value in query.data.items()}
 
 
+def _parse_pages(section: _Section) -> int:
+    pages = section.get("pages", int, default=1)
+    if not 1 <= pages <= MAX_C411_PAGES:
+        raise ConfigError(f"{section.path}.pages: expected 1 to {MAX_C411_PAGES}, got {pages}")
+    return pages
+
+
 def _parse_media_provider(section: _Section) -> MediaProviderConfig:
     provider_type = section.get("type", str, choices=MEDIA_PROVIDER_TYPES)
     is_xtreamcode = provider_type == "xtreamcode"
@@ -361,6 +370,7 @@ def _parse_media_provider(section: _Section) -> MediaProviderConfig:
         api_key=section.get("api_key", str) if is_c411 else None,
         query=_parse_query(section) if is_c411 else {},
         download=section.get("download", bool, default=False) if is_c411 else False,
+        pages=_parse_pages(section) if is_c411 else 1,
         refresh_period_seconds=section.get("refresh_period_seconds", int, default=default_refresh_period_seconds),
         username=section.get("username", str) if is_xtreamcode else None,
         password=section.get("password", str) if is_xtreamcode else None,

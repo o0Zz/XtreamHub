@@ -257,13 +257,16 @@ def test_static_files_are_the_only_ones_served(admin):
         assert anonymous.get(path)[0] == 401
 
 
-def test_login(admin):
+def test_login(admin, monkeypatch):
     client = Client(admin.get_port())
     assert client.login("wrong") == 401
     assert client.login(username="nobody") == 401
     assert client.login() == 200
     assert "HttpOnly" in client.set_cookie and "SameSite=Strict" in client.set_cookie and "Secure" not in client.set_cookie
-    assert client.get("/api/session") == (200, {"username": "root", "weak_password": False})
+    monkeypatch.setenv("XTREAMHUB_VERSION", "1.2.3")
+    assert client.get("/api/session") == (200, {"username": "root", "weak_password": False, "version": "1.2.3"})
+    monkeypatch.delenv("XTREAMHUB_VERSION")
+    assert client.get("/api/session")[1]["version"] == "dev"
     cookie = client.cookie
     assert client.post("/api/logout")[0] == 200
     client.cookie = cookie

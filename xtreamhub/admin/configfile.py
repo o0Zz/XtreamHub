@@ -26,7 +26,7 @@ LISTS = {
               frozenset(["username", "password", "max_connections", "enable", "expiration_date", "groups"])),
     "media_providers": (("media_providers",), "name",
                         frozenset(["name", "type", "uri", "username", "password", "method", "refresh_period_seconds", "max_connection_count",
-                                   "filter_name", "api_key", "query", "download"])),
+                                   "filter_name", "api_key", "query", "download", "pages"])),
     "xmltv_providers": (("xmltv_providers",), "name",
                         frozenset(["name", "type", "uri", "username", "password", "refresh_period_seconds", "override_timezone_seconds"])),
     "groups": (("groups",), "name",

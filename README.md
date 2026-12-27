@@ -73,7 +73,8 @@ number yours allows (if unsure: 1).
 ## c411 torrents and torrent client
 
  - A `type: c411` provider lists torrents of the c411 tracker (title, poster, synopsis given by the site), one
-   request per refresh. It needs an API key (https://c411.org/user/integrations, scope "Torznab/RSS").
+   request per page at each refresh (`pages`, 1 when not set, 100 torrents each). A movie or an episode there in several
+   releases is listed once, the first of the listing (most seeded) is kept. It needs an API key (https://c411.org/user/integrations, scope "Torznab/RSS").
  - With `download: true` and a `torrent` section, playing one of its movies sends the torrent to the torrent
    client and the video shows the progress ("Downloading 42%", speed, time left), then "Download finished", or
    "Download failed" with the reason. Closing the player does not stop the download, playing the movie again shows

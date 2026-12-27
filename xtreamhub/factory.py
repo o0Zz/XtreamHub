@@ -99,7 +99,7 @@ def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefre
     if config.type == "c411":
         from .providers.c411 import ProviderC411
         return ProviderC411(config.name, config.uri, config.api_key, config.query, filters, metadata_resolver, config.refresh_period_seconds,
-                            onrefresh_done_cb, http_client, limiter, downloader=downloader if config.download else None)
+                            onrefresh_done_cb, http_client, limiter, downloader=downloader if config.download else None, pages=config.pages)
     if config.type == "filesystem":
         from .providers.filesystem import ProviderFilesystem
         return ProviderFilesystem(config.name, config.uri, filters, metadata_resolver, config.refresh_period_seconds, onrefresh_done_cb)

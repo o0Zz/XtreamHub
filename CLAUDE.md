@@ -86,7 +86,8 @@ config/example.yaml  the only tracked configuration, config/*.yaml is git-ignore
 - Every behaviour change comes with a test in `tests/` that runs without network.
 - Do not edit the `xtreamcodeserver/` submodule from here unless asked: it is published separately. It is
   installed as a copy, after a change there run `uv sync --reinstall-package xtreamcodeserver`.
-- When a task is done (tests and ruff pass), commit and push it without asking. A change in the submodule is
+- Every time a task is finished (tests and ruff pass), commit and push it, without asking: never end with finished work
+  left uncommitted or unpushed. A change in the submodule is
   committed and pushed there first, then the parent with the new submodule pointer: a parent commit must never
   point to a submodule commit that is not pushed. Never commit `TODO.txt`, credentials or private configs.
 - The repository is public (origin: github.com/o0Zz/XtreamHub). Test data is synthetic: no real playlist, provider
