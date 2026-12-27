@@ -20,6 +20,7 @@ from xtreamcodeserver import (
     XTreamCodeVod,
 )
 
+from .livemessage import EXTENSION
 from .media import MediaType
 
 _LOGGER = logging.getLogger(__name__)
@@ -184,7 +185,7 @@ def add_refresh_entry(categories: dict, category_name: str, stream) -> None:
             category = XTreamCodeCategory(name=category_name, category_type=XTreamCodeType.VOD,
                                           category_id=zlib.crc32(f"{category_name}#{XTreamCodeType.VOD}".encode()) & XTREAMCODE_ID_MAX_VALUE)
         categories[category.get_entry_id()] = category
-    category.add_entry(XTreamCodeVod(name=REFRESH_NAME, extension="ts", stream=stream, description=REFRESH_DESCRIPTION))
+    category.add_entry(XTreamCodeVod(name=REFRESH_NAME, extension=EXTENSION, stream=stream, description=REFRESH_DESCRIPTION))
 
 
 def build_epg_channels(xmltv_channels) -> list[XTreamCodeEPGChannel]:

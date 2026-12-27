@@ -5,7 +5,8 @@ the stream starts the action, the text shows its progress, then the result. The 
 the action is done.
 
 ffmpeg draws the text of a small file on a black frame (drawtext with reload=1 reads it again every frame) and
-writes MPEG-TS to its standard output: the application only rewrites the file.
+writes a fragmented MP4 to its standard output: the application only rewrites the file. Fragmented MP4 is the format
+that both web browsers (no MPEG-TS there) and IPTV players read while it is being made.
 """
 import logging
 import os
@@ -19,6 +20,9 @@ from http import HTTPStatus
 from xtreamcodeserver.interfaces.stream import IXTreamCodeStream
 
 _LOGGER = logging.getLogger(__name__)
+
+# Extension to publish these videos with
+EXTENSION = "mp4"
 
 # A player opens a movie several times to play it once (probe, retries): the opens that follow each other in
 # less than this delay join the same session instead of starting the action again
@@ -82,9 +86,10 @@ def build_command(ffmpeg: str, text_file: str, font_file: str | None) -> list:
             *real_time, "-f", "lavfi", "-i", "anullsrc=channel_layout=stereo:sample_rate=48000",
             "-vf", "drawtext=" + ":".join(drawtext),
             # zerolatency: every frame leaves at once, the player sees the text change when it changes
-            "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage,zerolatency", "-pix_fmt", "yuv420p", "-g", "20",
+            "-c:v", "libx264", "-preset", "ultrafast", "-tune", "stillimage,zerolatency", "-pix_fmt", "yuv420p", "-g", "10",
             "-c:a", "aac", "-b:a", "64k",
-            "-flush_packets", "1", "-muxdelay", "0", "-f", "mpegts", "pipe:1"]
+            # One fragment per key frame, so per second. No index at the end: the header leaves first
+            "-movflags", "frag_keyframe+empty_moov+default_base_moof", "-flush_packets", "1", "-f", "mp4", "pipe:1"]
 
 
 class _SessionStarter:
@@ -196,7 +201,7 @@ class LiveMessageStream(IXTreamCodeStream):
         self.__remove_text_file()
 
     def get_http_headers(self) -> dict:
-        return {"content-type": "video/mp2t"}
+        return {"content-type": "video/mp4"}
 
     def get_http_status_code(self) -> HTTPStatus:
         return HTTPStatus.OK

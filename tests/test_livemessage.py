@@ -35,7 +35,7 @@ def test_command_escapes_the_paths_given_to_drawtext():
     drawtext = command[command.index("-vf") + 1]
     assert drawtext.startswith("drawtext=fontfile='C\\:/Windows/Fonts/arial.ttf':textfile='C\\:/Temp/status.txt':reload=1")
     assert "expansion=none" in drawtext  # A "42 %" is shown as is
-    assert command[-3:] == ["-f", "mpegts", "pipe:1"]
+    assert command[-3:] == ["-f", "mp4", "pipe:1"]
     assert command.count("-readrate_initial_burst") == 2  # Video and sound: fills the buffer of the player at once
     assert "fontfile" not in build_command("ffmpeg", "/tmp/status.txt", None)[command.index("-vf") + 1]
 
@@ -98,7 +98,7 @@ def test_video_shows_the_session_then_ends_after_it_is_done():
     assert stream.open("/movie/x", {}) is True
     text_file = stream.m_text_file
     try:
-        assert stream.get_http_headers() == {"content-type": "video/mp2t"}
+        assert stream.get_http_headers() == {"content-type": "video/mp4"}
         data = b""
         deadline = time.monotonic() + 20
         while not stream.is_end_of_stream() and time.monotonic() < deadline:
@@ -109,5 +109,5 @@ def test_video_shows_the_session_then_ends_after_it_is_done():
         stream.close()
 
     assert stream.is_end_of_stream()
-    assert len(data) > 1000 and data[0] == 0x47  # MPEG-TS sync byte
+    assert len(data) > 1000 and data[4:8] == b"ftyp" and b"moof" in data  # Fragmented MP4: web browsers do not play MPEG-TS
     assert not os.path.exists(text_file)

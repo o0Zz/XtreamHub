@@ -158,7 +158,7 @@ def test_with_a_downloader_playing_a_media_downloads_its_torrent():
 
     [media] = provider.get_media_list()
     assert media.get_uri() == "livemessage://download-" + "f" * 40
-    assert media.get_metadata().extension == "ts"
+    assert media.get_metadata().extension == "mp4"
     assert downloader.streams == [("Michael", "f" * 40, "https://c411.org/api?t=get&id=" + "f" * 40 + "&apikey=the-key")]
 
 

@@ -10,6 +10,7 @@ import urllib.parse
 
 from xtreamcodeserver.stream.httpredirectstream import XTreamCodeHTTPRedirectStream
 
+from ..livemessage import EXTENSION
 from ..media import MediaBase, MediaMetadata, MediaType
 from ..metadata.base import MetadataBase
 from ..streams import limit_stream
@@ -140,5 +141,5 @@ class ProviderC411(ProviderBase):
 
         # Torznab download link: the key is in the URL, HTTPClient redacts it in what it logs
         torrent_url = f"{self.m_uri}/api?{urllib.parse.urlencode({'t': 'get', 'id': infohash, 'apikey': self.m_api_key})}"
-        metadata.set_extension("ts")
+        metadata.set_extension(EXTENSION)
         return MediaBase(self.m_downloader.message_stream(filename, infohash, torrent_url, self.m_limiter), media_type, metadata)
