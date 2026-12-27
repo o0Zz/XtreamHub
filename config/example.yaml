@@ -72,12 +72,12 @@ http_proxy_server:
     # trusted_proxies: ["172.22.0.0/16"]
 
 # Web administration, on its own port. Keep it private (local network). Hash: python -m xtreamhub -hash-password
-# admin:
-#     bind_addr: "0.0.0.0"
-#     bind_port: 8082
-#     users:
-#       - username: "admin"
-#         password_hash: "scrypt$..."
+admin:
+    bind_addr: "0.0.0.0"
+    bind_port: 8082
+    users:
+      - username: "admin"
+        password_hash: "scrypt$16384$8$1$fcjVdXs8JTAyFZe2BRBzpQ==$3+51voi9g7tWgnwsEdtUA/k2t/MAIOr2wlChzWeYF5E=" # The password is "admin": change it in "My account"
 
 xmltv_providers:
   - name: "xmltv_iptv1"

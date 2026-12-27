@@ -3,6 +3,7 @@ import os
 
 import pytest
 
+from xtreamhub.utils.passwordhash import verify_password
 from xtreamhub.config import ConfigError, load_config, parse_config
 
 EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "config", "example.yaml")
@@ -45,6 +46,11 @@ def test_example_configuration_is_valid():
     assert [provider.type for provider in config.media_providers] == ["xtreamcode", "filesystem"]
     assert config.xmltv_providers[0].name == "xmltv_iptv1"
     assert config.groups[-1].channels[0].channel_name == "TF1"
+
+
+def test_the_example_administrator_logs_in_with_the_password_its_comment_tells():
+    [user] = load_config(EXAMPLE).admin.users
+    assert user.username == "admin" and verify_password("admin", user.password_hash)
 
 
 def test_minimal_configuration_and_defaults():
