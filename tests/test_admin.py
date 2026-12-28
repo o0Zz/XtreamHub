@@ -253,6 +253,10 @@ def test_static_files_are_the_only_ones_served(admin):
     assert "default-src 'none'" in anonymous.headers["Content-Security-Policy"]
     assert anonymous.headers.get("Access-Control-Allow-Origin") is None
     assert anonymous.get("/app.js")[0] == anonymous.get("/style.css")[0] == 200
+    assert b'href="/favicon.svg"' in page and "img-src 'self'" in anonymous.headers["Content-Security-Policy"]
+    status, icon = anonymous.get("/favicon.svg")
+    assert status == 200 and b"<svg" in icon
+    assert anonymous.headers["Content-Type"] == "image/svg+xml"
     for path in ("/../server.py", "/static/app.js", "//etc/passwd", "/config.yaml"):
         assert anonymous.get(path)[0] == 401
 

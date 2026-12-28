@@ -1,4 +1,4 @@
-"""Web administration: a JSON API and three static files, on its own port.
+"""Web administration: a JSON API and a few static files, on its own port.
 
 Runs only when the configuration has an `admin` section. It reads the state of the Application from memory, edits the
 configuration file (ConfigFile) and never publishes anything itself.
@@ -27,6 +27,7 @@ STATIC_FILES = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.js": ("app.js", "text/javascript; charset=utf-8"),
     "/style.css": ("style.css", "text/css; charset=utf-8"),
+    "/favicon.svg": ("favicon.svg", "image/svg+xml"),
 }
 COOKIE = "xtreamhub_admin"
 MAX_BODY_BYTES = 1024 * 1024
@@ -314,7 +315,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        self.send_header("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'self'; "
                                                     "base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
         if cookie is not None:
             self.send_header("Set-Cookie", cookie)

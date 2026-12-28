@@ -5,12 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>XtreamHub</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="stylesheet" href="/style.css">
 </head>
 <body>
 <main id="login" hidden>
   <form id="login-form" class="card">
-    <h1>XtreamHub</h1>
+    <h1 class="brand"><img src="/favicon.svg" alt="">XtreamHub</h1>
     <label>Username <input name="username" autocomplete="username" required></label>
     <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
     <p class="error" role="alert"></p>
@@ -20,7 +21,7 @@
 
 <div id="app" hidden>
   <header>
-    <strong>XtreamHub <small id="version"></small></strong>
+    <strong class="brand"><img src="/favicon.svg" alt=""><span>XtreamHub <small id="version"></small></span></strong>
     <nav id="nav" aria-label="Pages"></nav>
     <button id="logout">Log out</button>
   </header>
