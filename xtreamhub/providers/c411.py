@@ -11,10 +11,10 @@ import urllib.parse
 
 from xtreamcodeserver.stream.httpredirectstream import XTreamCodeHTTPRedirectStream
 
-from ..livemessage import EXTENSION
+from ..streams.livemessage import EXTENSION
 from ..media import MediaBase, MediaMetadata, MediaType
 from ..metadata.base import MetadataBase
-from ..streams import limit_stream
+from ..streams.limited import limit_stream
 from ..utils.httpclient import HTTPError
 from ..utils.redact import redact_url
 from .base import ProviderBase, ProviderError
@@ -45,7 +45,7 @@ class ProviderC411(ProviderBase):
         api_key: key created on <uri>/user/integrations, scope "Torznab/RSS (lecture)".
         query: parameters of GET /api/torrents (category, sortBy, perPage...), on top of DEFAULT_QUERY.
         metadata_resolver: only asked for the media the site gives no poster for.
-        downloader: downloads.TorrentDownloader, playing a media then sends its torrent to the torrent client.
+        downloader: torrent.downloader.TorrentDownloader, playing a media then sends its torrent to the torrent client.
             None: playing a media opens the page of its torrent.
         pages: how many pages of the listing are read.
         """

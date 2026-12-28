@@ -33,15 +33,12 @@ xtreamhub/
   config.py          YAML -> validated dataclasses (AppConfig). The only place that reads the raw YAML
   factory.py         config -> objects (filters, orders, groups, providers)
   app.py             Application: owns every object and its life cycle, handles the events
-  entryprovider.py   UserEntryProvider: the catalog, one more per distinct set of allowed groups
-  credentials.py     accounts of the players: enable, expiration date
   admin/             web administration: server.py (JSON API), configfile.py (edits the YAML), sessions.py, static/ (plain HTML/CSS/JS)
-  eventloop.py       the single thread that changes the published state
-  catalog.py         pure functions: groups of media -> XTreamCode categories / EPG
-  streams.py         LimitedStream (connection accounting)
-  livemessage.py     LiveMessageStream: live ffmpeg video showing the text of a MessageSession (progress)
-  refreshprogress.py RefreshProgress: the MessageSession of the "Refresh" movie
-  downloads.py       TorrentDownloader: a played c411 media -> its torrent in the torrent client, progress shown
+  server/            what the players see: catalog.py (pure functions: groups of media -> XTreamCode categories / EPG),
+                     entryprovider.py (UserEntryProvider: one more catalog per distinct set of allowed groups),
+                     credentials.py (accounts of the players: enable, expiration date)
+  streams/           what gets played: limited.py (LimitedStream, connection accounting), livemessage.py (LiveMessageStream:
+                     live ffmpeg video showing the text of a MessageSession), refreshprogress.py (the "Refresh" movie)
   media.py           MediaBase, MediaMetadata (dataclass), MediaType / MediaGenre (enums)
   filters.py         FilterName / Category / Genre / Year / Type on a shared base
   orders.py          OrderName / Rate / Year on a shared base
@@ -49,8 +46,10 @@ xtreamhub/
   providers/         ProviderBase (base.py) + filesystem, m3u, xtreamcode, c411 (tracker JSON API)
   epg/               model.py, parser.py (XMLTV), provider.py (EPG providers)
   metadata/          MetadataResolver (cache + sources), tmdb / allocine / imdb sources
-  torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py)
-  utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, sqlitedict (vendored), threadstoppable
+  torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py),
+                     downloader.py (TorrentDownloader: a played c411 media -> its torrent in the client, progress shown)
+  utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, sqlitedict (vendored), threadstoppable, eventloop (the single thread that changes the
+                     published state)
 tests/               unit tests, fakes.py holds the shared test doubles
 xtreamcodeserver/    git submodule: the HTTP server library, own repository and tests
 config/example.yaml  the only tracked configuration, config/*.yaml is git-ignored
@@ -74,6 +73,8 @@ assets/              pictures of the README, and refresh.png: players load it fr
 
 ## Rules
 
+- `filters.py` stays at the root: configuration files set the level of the logger `xtreamhub.filters` (one line per
+  media left out), as they do for `xtreamhub.providers` and `xtreamhub.utils.httpclient`.
 - `RotatingFileHandler` stays in `xtreamhub/__init__.py`: configuration files name it by that path.
 - Never commit credentials, API keys or provider URLs. Tests that need them read environment variables and
   carry `@pytest.mark.network`.
@@ -109,8 +110,7 @@ assets/              pictures of the README, and refresh.png: players load it fr
 - xtreamcode provider with `method: api` does not load series (needs one request per serie), use `m3u`.
 - TLS and proxy settings of `http_client` apply to the background requests, not to the streams (the library
   opens them itself).
-- c411 provider: with `download: true` playing a media sends its torrent to the torrent client (`downloads.py`,
-  `torrent/`) and shows the progress in a LiveMessageStream; without, the stream redirects to the page of the
+- c411 provider: with `download: true` playing a media sends its torrent to the torrent client (`torrent/`) and shows the progress in a LiveMessageStream; without, the stream redirects to the page of the
   torrent. The client is asked only while a player watches. A torrent sent or seen that is gone from the client counts
   as finished (also when it was removed by hand), remembered in memory only. The .torrent comes from the Torznab link (`api?t=get`, key in
   the URL, redacted by HTTPClient). The listing reads

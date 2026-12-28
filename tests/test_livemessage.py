@@ -4,7 +4,7 @@ import time
 
 import pytest
 
-from xtreamhub.livemessage import LiveMessageStream, MessageSession, build_command, find_font
+from xtreamhub.streams.livemessage import LiveMessageStream, MessageSession, build_command, find_font
 
 needs_ffmpeg = pytest.mark.skipif(shutil.which("ffmpeg") is None, reason="ffmpeg is not installed")
 

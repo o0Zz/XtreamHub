@@ -5,7 +5,7 @@ from http import HTTPStatus
 
 from xtreamcodeserver.interfaces.stream import IXTreamCodeStream
 
-from .utils.connectionlimiter import ConnectionLimiter
+from ..utils.connectionlimiter import ConnectionLimiter
 
 _LOGGER = logging.getLogger(__name__)
 

@@ -85,12 +85,12 @@ def build_torrent_downloader(config, http_client):
     """config: AppConfig. None when no torrent section is configured."""
     if config.torrent is None:
         return None
-    from .downloads import TorrentDownloader
+    from .torrent.downloader import TorrentDownloader
     return TorrentDownloader(build_torrent_client(config.torrent, config.http_client.verify_https), http_client, ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
 
 
 def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefresh_done_cb, proxy_registry, http_client, limiter=None, downloader=None):
-    """downloader: downloads.TorrentDownloader, given to the providers whose configuration asks to download."""
+    """downloader: torrent.downloader.TorrentDownloader, given to the providers whose configuration asks to download."""
     filters = [build_filter("filter_name", config.filter_name)] if config.filter_name is not None else []
 
     if config.type == "m3u":

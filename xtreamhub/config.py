@@ -171,7 +171,7 @@ class TorrentConfig:
 @dataclass(frozen=True)
 class AdminUserConfig:
     username: str
-    password_hash: str   # See admin/auth.py
+    password_hash: str   # See utils/passwordhash.py
 
 
 @dataclass(frozen=True)

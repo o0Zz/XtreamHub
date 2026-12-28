@@ -5,7 +5,7 @@ from xtreamhub.groups.channels import ChannelGroup
 from xtreamhub.groups.movies import MovieGroup
 from xtreamhub.media import MediaType
 from xtreamhub.orders import OrderName, OrderType
-from xtreamhub.streams import LimitedStream
+from xtreamhub.streams.limited import LimitedStream
 from xtreamhub.utils.connectionlimiter import ConnectionLimiter
 
 from .fakes import FakeProvider, FakeStream, make_media

@@ -7,9 +7,9 @@ import logging
 import threading
 import time
 
-from .livemessage import LiveMessageStream, MessageSession
-from .torrent import TorrentError, TorrentStatus
-from .utils.httpclient import HTTPError
+from ..streams.livemessage import LiveMessageStream, MessageSession
+from .client import TorrentError, TorrentStatus
+from ..utils.httpclient import HTTPError
 
 _LOGGER = logging.getLogger(__name__)
 

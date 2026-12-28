@@ -3,7 +3,7 @@ import time
 
 import pytest
 
-from xtreamhub.streams import LimitedStream, StreamBusy, limit_stream
+from xtreamhub.streams.limited import LimitedStream, StreamBusy, limit_stream
 from xtreamhub.utils.connectionlimiter import ConnectionBusy, ConnectionLimiter
 
 from .fakes import FakeStream

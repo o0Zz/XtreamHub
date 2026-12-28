@@ -9,7 +9,7 @@ from xtreamcodeserver.stream.playlistproxystream import XTreamCodePlaylistProxyS
 
 from ..media import MediaBase, MediaMetadata, MediaType
 from ..metadata.base import MetadataBase
-from ..streams import limit_stream
+from ..streams.limited import limit_stream
 from ..utils.filenameparser import FileNameParser
 from ..utils.httpclient import HTTPError
 from ..utils.m3u import M3u

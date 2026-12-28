@@ -20,15 +20,16 @@ from xtreamcodeserver.providers.inmemory.proxy_registry import XTreamCodeProxyMe
 
 from xtreamcodeserver import XTreamCodeServer
 
-from . import catalog, factory
+from . import factory
 from .config import AppConfig, CredentialConfig
-from .credentials import ExpiringCredentialsProvider
-from .entryprovider import UserEntryProvider
-from .eventloop import EventLoop
+from .server import catalog
+from .server.credentials import ExpiringCredentialsProvider
+from .server.entryprovider import UserEntryProvider
+from .utils.eventloop import EventLoop
 from .groups.channels import ChannelGroup
-from .livemessage import LiveMessageStream
+from .streams.livemessage import LiveMessageStream
 from .metadata.resolver import MetadataResolver
-from .refreshprogress import RefreshProgress
+from .streams.refreshprogress import RefreshProgress
 from .utils.connectionlimiter import ConnectionLimiter
 from .utils.httpclient import HTTPClient
 from .utils.sqlitedict import SqliteDict

@@ -3,8 +3,8 @@ import time
 
 import pytest
 
-from xtreamhub.downloads import APPEAR_SECONDS, TorrentDownload, TorrentDownloader, progress_text
-from xtreamhub.livemessage import LiveMessageStream
+from xtreamhub.torrent.downloader import APPEAR_SECONDS, TorrentDownload, TorrentDownloader, progress_text
+from xtreamhub.streams.livemessage import LiveMessageStream
 from xtreamhub.torrent import TorrentClientBase, TorrentError, TorrentStatus
 from xtreamhub.utils.httpclient import HTTPError
 

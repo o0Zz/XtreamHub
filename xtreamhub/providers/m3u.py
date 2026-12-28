@@ -4,7 +4,7 @@ from xtreamcodeserver.stream.httpredirectstream import XTreamCodeHTTPRedirectStr
 from xtreamcodeserver.stream.httpstream import XTreamCodeHTTPStream
 
 from ..media import MediaBase, MediaType
-from ..streams import limit_stream
+from ..streams.limited import limit_stream
 from ..utils.filenameparser import FileNameParser
 from ..utils.m3u import M3u
 from ..utils.redact import redact_url

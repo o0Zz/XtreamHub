@@ -1,5 +1,5 @@
 from xtreamhub.providers.base import RefreshAttempt
-from xtreamhub.refreshprogress import RefreshProgress
+from xtreamhub.streams.refreshprogress import RefreshProgress
 
 
 class Clock:

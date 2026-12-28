@@ -7,7 +7,7 @@ from tests.test_app import application, names  # noqa: F401 (fixture)
 from tests.test_config import MINIMAL
 from xtreamcodeserver import XTreamCodeType
 from xtreamhub.config import ConfigError, CredentialConfig, parse_config
-from xtreamhub.credentials import ExpiringCredentialsProvider
+from xtreamhub.server.credentials import ExpiringCredentialsProvider
 from xtreamhub.utils.passwordhash import hash_password, is_password_hash, verify_password
 
 UTC = datetime.UTC

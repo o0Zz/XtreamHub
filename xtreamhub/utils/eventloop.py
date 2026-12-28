@@ -6,7 +6,7 @@ The handler therefore never runs concurrently with itself: no lock is needed aro
 import logging
 import queue
 
-from .utils.threadstoppable import ThreadStoppable
+from .threadstoppable import ThreadStoppable
 
 _LOGGER = logging.getLogger(__name__)
 

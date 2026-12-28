@@ -1,6 +1,6 @@
 import datetime
 
-from xtreamhub import catalog
+from xtreamhub.server import catalog
 from xtreamhub.epg.model import XMLTV_EPGChannel, XMLTV_EPGProgramme
 from xtreamhub.media import MediaType
 from xtreamcodeserver import XTreamCodeCategory, XTreamCodeType

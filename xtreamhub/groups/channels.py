@@ -3,7 +3,7 @@ import threading
 
 from ..filters import matches_all
 from ..media import MediaType
-from ..streams import StreamBusy
+from ..streams.limited import StreamBusy
 from ..utils.stopwatch import Stopwatch
 from ..utils.threadstoppable import ThreadStoppable
 from .base import GroupBase

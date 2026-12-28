@@ -1,6 +1,6 @@
 import threading
 
-from xtreamhub.eventloop import EventLoop
+from xtreamhub.utils.eventloop import EventLoop
 
 
 def test_process_pending_batches_events_in_order():

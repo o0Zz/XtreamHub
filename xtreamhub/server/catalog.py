@@ -20,8 +20,8 @@ from xtreamcodeserver import (
     XTreamCodeVod,
 )
 
-from .livemessage import EXTENSION
-from .media import MediaType
+from ..streams.livemessage import EXTENSION
+from ..media import MediaType
 
 _LOGGER = logging.getLogger(__name__)
 
