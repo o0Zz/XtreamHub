@@ -2,7 +2,7 @@
 
 Sources are asked in order, each one only fills what the previous ones left empty:
   1. the provider of the media (an Xtream Codes server knows its own movies)
-  2. the online source of the configuration (TMDb, Allocine, IMDb)
+  2. the online source of the configuration (TMDb, IMDb)
 The result is cached. A result without cover is kept for a short time only, so it is searched again later.
 """
 import logging

@@ -45,7 +45,7 @@ xtreamhub/
   groups/            MovieGroup, ChannelGroup (alive check)
   providers/         ProviderBase (base.py) + filesystem, m3u, xtreamcode, c411 (tracker JSON API)
   epg/               model.py, parser.py (XMLTV), provider.py (EPG providers)
-  metadata/          MetadataResolver (cache + sources), tmdb / allocine / imdb sources
+  metadata/          MetadataResolver (cache + sources), tmdb / imdb sources
   torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py),
                      downloader.py (TorrentDownloader: a played c411 media -> its torrent in the client, progress shown)
   utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, cache (SqliteCache),

@@ -14,7 +14,7 @@ from .utils.passwordhash import is_password_hash
 MEDIA_PROVIDER_TYPES = ("m3u", "filesystem", "xtreamcode", "c411")
 XMLTV_PROVIDER_TYPES = ("xtreamcode",)
 XTREAMCODE_METHODS = ("m3u", "api")
-MOVIE_PARSERS = ("imdb", "allocine", "tmdb")
+MOVIE_PARSERS = ("imdb", "tmdb")
 TORRENT_TYPES = ("qbittorrent",)
 GROUP_MODES = ("channels", "movies")
 ORDER_BY = ("name", "rate", "year")

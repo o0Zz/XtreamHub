@@ -412,7 +412,7 @@ const SETTINGS = {
     { key: "refresh_category", label: "Category of the \"Refresh\" movie", type: "text", placeholder: "Tools", help: "A movie that reloads everything when it is played. Empty: not published" },
   ],
   source: [
-    { key: "movie_parser", label: "Look for posters and synopsis on", type: "select", options: [["", "Nowhere"], ["tmdb", "TMDB"], ["allocine", "Allociné"], ["imdb", "IMDb (not in the Docker image)"]], default: "" },
+    { key: "movie_parser", label: "Look for posters and synopsis on", type: "select", options: [["", "Nowhere"], ["tmdb", "TMDB"], ["imdb", "IMDb (not in the Docker image)"]], default: "" },
   ],
   tmdb: [
     { key: "api_key", label: "API key", type: "password", required: true, help: "Free, on themoviedb.org: account, Settings, API" },
@@ -559,7 +559,7 @@ async function thumbnailsPage() {
   const update = () => {
     tmdbFields.hidden = tmdbFields.disabled = chosen() !== "tmdb";
     cacheCard.hidden = chosen() === null;
-    note.textContent = { tmdb: "", allocine: "French web site. Nothing else to set.", imdb: "Needs an optional package. Nothing else to set." }[chosen()] ?? "Only the posters given by the providers are shown.";
+    note.textContent = { tmdb: "", imdb: "Needs an optional package. Nothing else to set." }[chosen()] ?? "Only the posters given by the providers are shown.";
     note.hidden = !note.textContent;
   };
   source.element.addEventListener("change", update);

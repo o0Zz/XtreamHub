@@ -53,7 +53,7 @@ s_genre_map = {
 }
 
 class MetadataBase(ABC):
-    """An online source of metadata (TMDb, Allocine, IMDb)."""
+    """An online source of metadata (TMDb, IMDb)."""
 
     @abstractmethod
     def parse(self, name, year=None, serie=False):

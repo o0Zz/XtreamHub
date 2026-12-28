@@ -5,22 +5,8 @@ import pytest
 
 from xtreamhub.media import MediaBase, MediaMetadata, MediaType
 from xtreamhub.metadata import tmdb
-from xtreamhub.metadata.allocine import iso_duration_s
 from xtreamhub.metadata.imdb_ import runtime_s
 from xtreamhub.metadata.resolver import MetadataResolver
-
-
-@pytest.mark.parametrize("text, expected", [
-    ("PT1H56M", 116 * 60),
-    ("PT2H00M00S", 7200),
-    ("PT45M", 45 * 60),
-    ("PT1H30M15S", 5415),
-    ("", 0),
-    ("1h30", 0),
-    (None, 0),
-])
-def test_allocine_duration(text, expected):
-    assert iso_duration_s(text) == expected
 
 
 @pytest.mark.parametrize("runtimes, expected", [

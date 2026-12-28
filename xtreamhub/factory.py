@@ -63,9 +63,6 @@ def build_metadata_parser(config):
     if config.global_.movie_parser == "tmdb":
         from .metadata.tmdb import MetadataTMDb
         return MetadataTMDb(config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size)
-    if config.global_.movie_parser == "allocine":
-        from .metadata.allocine import MetadataAllocine
-        return MetadataAllocine()
     if config.global_.movie_parser == "imdb":
         try:
             from .metadata.imdb_ import MetadataImdb

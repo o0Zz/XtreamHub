@@ -12,7 +12,7 @@ on a disk, in another app. XtreamHub merges it all, keeps what you want, and ser
 - **Everything in one place.** Xtream Codes providers, m3u playlists, local folders and torrents become a single provider.
 - **Only what you watch.** Filter by name, category, genre or year. Order by name, rating or year.
 - **The best stream, automatically.** FHD before HD before SD, and a dead stream is replaced by one that works.
-- **A library that looks good.** Covers, synopsis, ratings and cast, from TMDb, AlloCiné or IMDb.
+- **A library that looks good.** Covers, synopsis, ratings and cast, from TMDb or IMDb.
 - **Made to share.** One account per person: allowed groups, expiration date, simultaneous streams.
 - **Simple to run.** See who is watching, manage users and sources from a web page. One readable YAML file behind it.
 - **Light.** About 140 MB of memory for 9,000 media on a Raspberry Pi 5. No database server, no transcoding of your streams.
