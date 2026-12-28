@@ -31,7 +31,7 @@ It is built for amd64 and arm64 (Raspberry Pi with a 64-bit OS):
 - Set `trusted_proxies` to the address or subnet of the reverse proxy. Without it every client seems to have the address of
   the proxy, and one attacker locks everybody out. Clients cannot forge the header it reads.
 
-Settings of `server` (`http_proxy_server` in older files), with their default values:
+Settings of `server`, with their default values:
 
     max_concurrent_connections: 200     # all clients together, 0: unlimited
     request_timeout_seconds: 30         # to receive a request

@@ -89,13 +89,6 @@ xmltv_providers:
     # override_timezone_seconds: +7200
 
 media_providers:
-  # - name: "freebox"
-  #   type: "m3u"
-  #   uri: "http://mafreebox.freebox.fr/freeboxtv/playlist.m3u"
-  #   filter_name:
-  #     include: [ ".*" ]
-  #   refresh_period_seconds: 86400 #Every 1 day
-
   - name: "iptv1"
     type: "xtreamcode"
     uri: "http://provider.example.org:8080"
@@ -103,18 +96,18 @@ media_providers:
     password: "provider-password"
     method: "m3u"                            # "api" or "m3u"
     refresh_period_seconds: 86400
-    max_connection_count: 1 # Connections your provider allows
+    max_connection_count: 1                  # connections your provider allows
 
   - name: "video1"
     type: "filesystem"
     uri: "/media"
-    filter_name:
-      include: [ ".*\\.avi", ".*\\.mkv", ".*\\.mp4" ]
-    refresh_period_seconds: 3600 #Refresh automatically when a new file added/removed (1h)
+    refresh_period_seconds: 3600             # listed again at this period, changes are also seen as they happen
 
   # - name: "playlist1"
   #   type: "m3u"
-  #   uri: "http://example.org/playlist.m3u"
+  #   uri: "http://example.org/playlist.m3u" # or a local file
+  #   filter_name:                           # any provider can leave media out
+  #     include: [ ".*" ]
   #   refresh_period_seconds: 86400
 
   # c411 tracker
@@ -135,7 +128,7 @@ media_providers:
 # The files go to its default save path: a filesystem provider watching it publishes the finished movies.
 # torrent:
 #   type: "qbittorrent"
-#   uri: "http://192.168.1.10:8080"
+#   uri: "http://qbittorrent:8080"
 #   username: "admin"                        # leave username out when qBittorrent lets this host in without login
 #   password: "qbittorrent-password"
 

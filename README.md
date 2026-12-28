@@ -42,6 +42,7 @@ docker run -d --name xtreamhub --restart unless-stopped --user "$(id -u):$(id -g
 - [Configuration](docs/configuration.md): sources, filters, channels, covers, torrents
 - [Web administration](docs/administration.md): users and their rights
 - [Deployment](docs/deployment.md): Docker Compose, HTTPS, security, running without Docker
+- [Architecture](docs/architecture.md): how it works inside, for developers
 
 XtreamHub comes without any channel or movie: bring your own sources, and only those you have the right to use.
 
