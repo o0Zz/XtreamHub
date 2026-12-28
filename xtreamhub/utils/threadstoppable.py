@@ -4,6 +4,10 @@ from abc import abstractmethod
 
 _LOGGER = logging.getLogger(__name__)
 
+# A source that failed is tried again after this delay, or after its own period when that is shorter
+RETRY_SECONDS = 300
+
+
 class ThreadStoppable(threading.Thread):
     def __init__(self):
         threading.Thread.__init__(self)
@@ -26,6 +30,10 @@ class ThreadStoppable(threading.Thread):
     def sleep(self, aTimeSeconds = None):
         self.m_signal_event.wait(aTimeSeconds)
         self.m_signal_event.clear()
+
+    def sleep_until_refresh(self, period_seconds, ok: bool) -> None:
+        """period_seconds: None when only signal() asks for a refresh. ok: False when the last refresh failed."""
+        self.sleep(period_seconds if ok else min(period_seconds or RETRY_SECONDS, RETRY_SECONDS))
 
     def start(self):
         _LOGGER.info(f"Starting {self.m_thread_name} ...")

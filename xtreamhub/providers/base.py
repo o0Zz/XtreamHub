@@ -103,7 +103,7 @@ class ProviderBase(ThreadStoppable):
             with self.m_media_list_lock:
                 self.m_last_attempt = RefreshAttempt(started, time.monotonic(), ok)
 
-            self.sleep(self.m_refresh_period_seconds)
+            self.sleep_until_refresh(self.m_refresh_period_seconds, ok)
 
     def refresh(self) -> None:
         """Reload the source, then publish its media. Raises (and keeps the previous media) when it fails."""

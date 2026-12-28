@@ -41,14 +41,16 @@ class XMLTVProviderBase(ThreadStoppable):
 
     def on_run(self):
         while self.is_running():
+            ok = False
             try:
                 self.refresh()
+                ok = True
             except XMLTVProviderError as e:
                 _LOGGER.error(f"{self.m_name}: Refresh failed, keeping the previous EPG ({e})")
             except Exception:
                 _LOGGER.exception(f"{self.m_name}: Exception while refreshing, keeping the previous EPG")
 
-            self.sleep(self.m_refresh_period_seconds)
+            self.sleep_until_refresh(self.m_refresh_period_seconds, ok)
 
     def refresh(self) -> None:
         xmltv_channel_list = self._reload()

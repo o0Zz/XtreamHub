@@ -118,6 +118,27 @@ def test_every_refresh_of_the_thread_is_recorded_successful_or_not():
         provider.stop()
 
 
+@pytest.mark.parametrize("period, ok, expected", [
+    (86400, True, 86400),
+    (86400, False, 300),   # Not a day without media because the source was down for a minute
+    (60, False, 60),
+    (None, True, None),
+    (None, False, 300),
+])
+def test_failed_refresh_is_tried_again_soon(monkeypatch, period, ok, expected):
+    provider = ScriptedProvider([[] if ok else ProviderError("down")], period=period)
+    waits = []
+
+    def sleep(seconds):
+        waits.append(seconds)
+        provider.m_is_running = False
+
+    monkeypatch.setattr(provider, "sleep", sleep)
+    provider.m_is_running = True
+    provider.on_run()
+    assert waits == [expected]
+
+
 def test_stop_aborts_a_refresh_in_progress():
     provider = ScriptedProvider([None])
     started, release = threading.Event(), threading.Event()
