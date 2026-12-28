@@ -13,8 +13,6 @@ from ..media import MediaMetadata, MediaType
 
 _LOGGER = logging.getLogger(__name__)
 
-_ENTRY_VERSION = 2
-
 
 def cache_key(media_type, title: str, year: int) -> str:
     """Two media share their metadata when they have the same type, title and year.
@@ -27,7 +25,7 @@ def cache_key(media_type, title: str, year: int) -> str:
 class MetadataResolver:
     def __init__(self, cache, parser=None, miss_expiration_seconds=24 * 3600, clock=time.time):
         """
-        cache: dict like object (SqliteDict). It drops by itself the entries older than its own expiration.
+        cache: dict like object (SqliteCache). It drops by itself the entries older than its own expiration.
         parser: online source (MetadataBase) or None.
         miss_expiration_seconds: how long an incomplete result (no cover) is trusted before searching again.
         """
@@ -45,7 +43,7 @@ class MetadataResolver:
         metadata = media.get_metadata()
         key = cache_key(media.get_type(), metadata.title, metadata.year)
 
-        cached = self.__read(key, metadata.title)
+        cached = self.__read(key)
         if cached is not None:
             return cached
 
@@ -76,36 +74,25 @@ class MetadataResolver:
     def __is_complete(media, found: MediaMetadata) -> bool:
         return bool(media.get_metadata().cover_url or found.cover_url)
 
-    def __read(self, key: str, title: str):
+    def __read(self, key: str):
         try:
             entry = self.m_cache[key]
         except KeyError:
-            entry = None
+            return None
         except Exception:
             _LOGGER.exception(f"Failed to load from cache: {key}")
             return None
 
         try:
-            if entry is not None:
-                if not entry["complete"] and self.m_clock() - entry["at"] >= self.m_miss_expiration_seconds:
-                    return None  # Incomplete and old: search again
-                return MediaMetadata.from_dict(entry["metadata"])
-
-            # Entries written before the key held the type and the year were stored under the title alone.
-            # The useful ones are kept (no need to download everything again), the empty ones are searched again.
-            legacy = MediaMetadata.from_dict(self.m_cache[title])
-            if legacy.cover_url:
-                self.__write(key, legacy, complete=True)
-                return legacy
-        except KeyError:
-            pass
+            if not entry["complete"] and self.m_clock() - entry["at"] >= self.m_miss_expiration_seconds:
+                return None  # Incomplete and old: search again
+            return MediaMetadata.from_dict(entry["metadata"])
         except Exception:
             _LOGGER.exception(f"Unreadable cache entry, ignoring it: {key}")
-
-        return None
+            return None
 
     def __write(self, key: str, metadata: MediaMetadata, complete: bool) -> None:
         try:
-            self.m_cache[key] = {"version": _ENTRY_VERSION, "complete": complete, "at": self.m_clock(), "metadata": metadata.to_dict()}
+            self.m_cache[key] = {"complete": complete, "at": self.m_clock(), "metadata": metadata.to_dict()}
         except Exception:
             _LOGGER.exception(f"Failed to save to cache: {key}")

@@ -30,9 +30,9 @@ from .groups.channels import ChannelGroup
 from .streams.livemessage import LiveMessageStream
 from .metadata.resolver import MetadataResolver
 from .streams.refreshprogress import RefreshProgress
+from .utils.cache import SqliteCache
 from .utils.connectionlimiter import ConnectionLimiter
 from .utils.httpclient import HTTPClient
-from .utils.sqlitedict import SqliteDict
 from .utils.stopwatch import Stopwatch
 
 _LOGGER = logging.getLogger(__name__)
@@ -76,8 +76,7 @@ class Application:
             if provider.max_connection_count > 0 and hostname:
                 self.m_limiters[hostname] = ConnectionLimiter(provider.max_connection_count)
 
-        self.m_cache = SqliteDict(config.global_.cache_db, tablename="metadata", autocommit=True, journal_mode='WAL',
-                                  cache_expiration_seconds=config.global_.cache_expiration_seconds)
+        self.m_cache = SqliteCache(config.global_.cache_db, config.global_.cache_expiration_seconds)
 
         self.m_credentials_provider = ExpiringCredentialsProvider(config.global_.timezone)
         self.m_credentials_provider.set_users(config.server.credentials)

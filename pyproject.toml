@@ -54,7 +54,7 @@ addopts = "-m 'not network'"
 [tool.ruff]
 line-length = 160
 target-version = "py311"
-extend-exclude = ["xtreamcodeserver", "xtreamhub/utils/sqlitedict.py"]
+extend-exclude = ["xtreamcodeserver"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "B", "UP", "SIM", "PIE", "PERF", "RUF"]

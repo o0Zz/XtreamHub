@@ -48,8 +48,8 @@ xtreamhub/
   metadata/          MetadataResolver (cache + sources), tmdb / allocine / imdb sources
   torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py),
                      downloader.py (TorrentDownloader: a played c411 media -> its torrent in the client, progress shown)
-  utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, sqlitedict (vendored), threadstoppable, eventloop (the single thread that changes the
-                     published state)
+  utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, cache (SqliteCache),
+                     threadstoppable, eventloop (the single thread that changes the published state)
 tests/               unit tests, fakes.py holds the shared test doubles
 xtreamcodeserver/    git submodule: the HTTP server library, own repository and tests
 config/example.yaml  the only tracked configuration, config/*.yaml is git-ignored

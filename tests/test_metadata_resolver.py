@@ -150,18 +150,6 @@ def test_no_parser():
     assert MetadataResolver({}).resolve(movie()).cover_url is None
 
 
-def test_legacy_entries_keyed_by_title_are_reused_when_useful():
-    legacy_found = online()
-    cache = {"Dune": legacy_found.to_dict(), "Tron": MediaMetadata().to_dict()}
-    parser = FakeParser(online(cover="http://online/tron.jpg"))
-    resolver = MetadataResolver(cache, parser)
-
-    assert resolver.resolve(movie("Dune")).cover_url == "http://online/cover.jpg"
-    assert parser.calls == []
-    # The empty entries of the old cache (kept 30 days whatever happened) are searched again
-    assert resolver.resolve(movie("Tron")).cover_url == "http://online/tron.jpg"
-
-
 def test_unreadable_cache_entry_is_ignored():
     cache = {cache_key(MediaType.Movie, "Dune", 0): "garbage"}
     parser = FakeParser(online())

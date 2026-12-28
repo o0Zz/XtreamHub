@@ -116,10 +116,15 @@ class MediaMetadata:
         """Inverse of to_dict(). Unknown keys are ignored and missing ones get their default value,
         so a cache written by another version can still be read."""
         names = {f.name for f in dataclasses.fields(MediaMetadata)}
-        return MediaMetadata(**{key: value for key, value in values.items() if key in names})
+        metadata = MediaMetadata(**{key: value for key, value in values.items() if key in names})
+        if metadata.release_date:
+            metadata.release_date = datetime.datetime.fromisoformat(metadata.release_date)
+        return metadata
 
     def to_dict(self) -> dict:
+        """Values that JSON can hold."""
         values = dataclasses.asdict(self)
+        values["release_date"] = self.release_date.isoformat() if self.release_date else None
         values["genres"] = [str(genre) for genre in self.genres]  # Plain texts: the cache must not depend on our classes
         return values
 
