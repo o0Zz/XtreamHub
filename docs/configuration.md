@@ -64,8 +64,13 @@ To see what the filters keep, load everything once and log the result (`*` marks
   releases is listed once, the first of the listing (most seeded). It needs an API key
   (https://c411.org/user/integrations, scope "Torznab/RSS").
 - Without `download`, playing a media opens the page of its torrent. With `download: true` and a `torrent` section, it sends
-  the torrent to your client and the video shows the progress. Each one is a real download: it counts on your ratio.
-- Closing the player does not stop the download. Playing the media again shows where it is.
+  the torrent to your client. Each one is a real download: it counts on your ratio.
+- The movie starts while it is downloaded when XtreamHub can read the download folder
+  ([how to share it](deployment.md#play-torrents-while-they-are-downloaded)). Otherwise a video shows the progress.
+  - The player waits for the first part. If it gives up because the torrent is slow, play again: the download went on.
+  - A download slower than the movie makes it pause. Jumping further than what is downloaded waits for that part, and the player may give up.
+  - These torrents are downloaded from start to end, which helps the other peers a little less.
+- Closing the player does not stop the download. Playing the media again joins it.
 - The files go to the default folder of the torrent client. Add a `filesystem` source on that folder, or on the one you move them to.
 - A media whose file is in a `filesystem` source is played from there, never downloaded again. The file is recognised by its name:
   move it, do not rename it, and do not leave it out with `filter_name`.

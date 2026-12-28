@@ -572,7 +572,7 @@ async function downloadsPage() {
   config = await api("/api/config");
   const fields = buildFields(SETTINGS.torrent, config.torrent);
   return settingsForm([card("Torrent client", "downloads", null,
-    el("p", { className: "muted" }, "Receives the torrents of the c411 providers that download what is played. The files go to its default folder: a folder provider watching it publishes the finished movies."), fields.element)],
+    el("p", { className: "muted" }, "Receives the torrents of the c411 providers that download what is played. They play while they are downloaded when XtreamHub can read its download folder, at the same path. A folder provider watching that folder publishes the finished movies."), fields.element)],
   () => { const values = fields.get(); return { torrent: values.uri ? values : null }; });
 }
 

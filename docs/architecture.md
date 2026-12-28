@@ -106,8 +106,11 @@ Background requests go through `HTTPClient`, streams through `limit_stream()`: b
   holds the credentials of the provider. An address chosen by a client is never fetched.
 - `max_connections` counts the media a user plays, not the connections the player opens for one of them.
 - The "Refresh" movie and the c411 downloads are `LiveMessageStream`: ffmpeg draws a text that is updated while it plays.
-- A c411 media is a `TorrentStream`: when it is opened, it plays the file of the torrent if the folder providers have it, else the video
-  that downloads it. The torrent package knows no provider: `app.py` gives it a function that finds a file by its name.
+- A c411 media is a `TorrentStream`. When it is opened, it plays the first of these: the finished file of the torrent client, the file of a
+  folder provider, the file being downloaded (`GrowingFileStream`), the video that tells the progress. The torrent package knows no provider: `app.py` gives it a function that finds a file by its name.
+- `GrowingFileStream` only reads the pieces the torrent client says are downloaded, one poll (1 second) after it said so because a piece can be
+  announced before it is on the disk. It asks only while a player waits, once for all the players of a torrent. While waiting it sends a
+  few bytes it kept back, so the player does not give up, and ends after 2 minutes without anything new.
 
 ## Identifiers
 
@@ -124,5 +127,6 @@ keeps the comments, and checks the result by loading it before it replaces the f
 
 - **A source of media:** a subclass of `ProviderBase` with `_reload()`, its type in `config.py` and `factory.py`.
 - **A source of metadata:** a subclass of `MetadataBase` with `search()`, its name in `METADATA_SOURCES` and `factory.py`.
-- **A torrent client:** a subclass of `TorrentClientBase`, its name in `TORRENT_TYPES` and `factory.py`.
+- **A torrent client:** a subclass of `TorrentClientBase`, its name in `TORRENT_TYPES` and `factory.py`. `HAS_STATUS` and `HAS_FILES`
+  say what it can do: progress, playing during the download.
 - **An option:** `config.py`, then the allowed keys of `admin/configfile.py` and the fields of `admin/static/app.js`.

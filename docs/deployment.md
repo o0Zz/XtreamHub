@@ -24,6 +24,22 @@ It is built for amd64 and arm64 (Raspberry Pi with a 64-bit OS):
 - `1`, `1.2`, `1.2.3`, `latest`: releases
 - `main`: last commit
 
+## Play torrents while they are downloaded
+
+With a `c411` source that downloads, mount the download folder of qBittorrent in XtreamHub, read-only and **at the same path as in the
+qBittorrent container**. When qBittorrent keeps incomplete torrents in another folder, mount that one too.
+
+    services:
+      qbittorrent:
+        volumes:
+          - /nas/downloads:/downloads
+      xtreamhub:
+        volumes:
+          - /nas/downloads:/downloads:ro
+
+The `user` of XtreamHub must be allowed to read the files qBittorrent creates. Both must run on the same machine: a network share
+shows the new parts of a file late. When something is missing, the log tells what and the player gets the progress video instead.
+
 ## On the internet
 
 - Use long random passwords, and a TLS reverse proxy (Caddy, nginx, traefik) in front: the Xtream Codes protocol puts the

@@ -25,6 +25,10 @@ def _decode(data: bytes, start: int):
     return data[colon + 1:end], end
 
 
+def is_video_name(name: str) -> bool:
+    return os.path.splitext(name)[1].lower() in VIDEO_EXTENSIONS
+
+
 def main_video_name(torrent: bytes) -> str | None:
     """File name, without folder, of the biggest video of a .torrent. None: no video in it, or not a .torrent."""
     try:
@@ -37,5 +41,5 @@ def main_video_name(torrent: bytes) -> str | None:
     except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError):
         return None
 
-    videos = [video for video in videos if os.path.splitext(video[1])[1].lower() in VIDEO_EXTENSIONS]
+    videos = [video for video in videos if is_video_name(video[1])]
     return max(videos)[1] if videos else None

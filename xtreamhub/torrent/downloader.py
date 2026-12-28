@@ -1,18 +1,22 @@
 """Download of a torrent asked from a player: playing a c411 movie sends its torrent to the torrent client.
 
-The player sees a LiveMessageStream telling the progress of the download. The finished file lands in the default
-folder of the torrent client: a filesystem provider watching that folder, or the one it is moved to, publishes it.
-Playing the media again then plays that file.
+The player gets the file while it is downloaded when the folder of the torrent client can be read from here, else a
+LiveMessageStream telling the progress. The finished file lands in the default folder of the torrent client: a filesystem
+provider watching that folder, or the one it is moved to, publishes it. Playing the media again then plays that file.
 """
 import logging
+import os
 import threading
 import time
+import weakref
+
+from xtreamcodeserver.stream.filesystemstream import XTreamCodeFileSystemStream
 
 from ..streams.livemessage import LiveMessageStream, MessageSession
 from ..utils.httpclient import HTTPError
-from .client import TorrentError, TorrentStatus
-from .metainfo import main_video_name
-from .playback import TorrentStream
+from .client import TorrentError, TorrentFile, TorrentStatus
+from .metainfo import is_video_name, main_video_name
+from .playback import GrowingFileStream, TorrentPieces, TorrentStream
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -23,6 +27,8 @@ POLL_SECONDS = 3.0
 UNWATCHED_SECONDS = 30.0
 # A torrent just added can take some time to appear in the torrent client
 APPEAR_SECONDS = 30.0
+# How long a player waits for the client to start a torrent it just received, before it gets the video instead
+FILES_SECONDS = 10.0
 
 
 def _duration(seconds: int) -> str:
@@ -104,25 +110,37 @@ class TorrentDownloader:
         self.m_find_local = find_local
         self.m_file_names = {}  # infohash -> name of its video, None without video. Kept to fetch each .torrent once
         self.m_unsent = {}      # infohash -> .torrent fetched for its name, until it is sent
+        self.m_lock = threading.Lock()
+        self.m_pieces = weakref.WeakValueDictionary()  # infohash -> TorrentPieces of the streams being played
+        self.m_unreadable_folders = set()  # Told once
+        self.m_download_lock = threading.Lock()
 
     def close(self) -> None:
         self.m_client.close()
 
     def stream(self, title: str, infohash: str, torrent_url: str, limiter=None) -> TorrentStream:
-        """The stream of a media that can be downloaded: the file when the library has it, else message_stream()."""
+        """The stream of a media that can be downloaded: the file when it can be read, else message_stream()."""
         return TorrentStream(lambda: self.find_file(infohash, torrent_url, limiter), self.message_stream(title, infohash, torrent_url, limiter))
 
     def find_file(self, infohash: str, torrent_url: str, limiter=None):
-        """The stream of the file of this torrent when it was downloaded and the library has it, else None."""
-        if self.m_find_local is None:
-            return None
+        """The stream of the file of this torrent: complete, or being downloaded (the torrent is sent when it has to be).
+        None when it cannot be read: message_stream() then does the download, or tells what is wrong."""
         try:
             status = self.__status(infohash)
-        except TorrentError:
-            return None  # The file may be there and not complete: download() tells what is wrong with the client
-        if (status is not None and status.progress < 1) or (status is None and self.__is_expected(infohash)):
+            if status is not None and status.progress >= 1:
+                return self.__complete_file(infohash) or self.__library_file(infohash, torrent_url, limiter)
+            if status is None and not self.__is_expected(infohash):
+                stream = self.__library_file(infohash, torrent_url, limiter)
+                if stream is not None or infohash in self.m_known:
+                    return stream
+            return self.__growing_file(infohash, torrent_url, limiter, status) if self.m_client.HAS_FILES else None
+        except TorrentError as e:
+            _LOGGER.warning(f"File of {infohash}: {e}")
             return None
 
+    def __library_file(self, infohash: str, torrent_url: str, limiter):
+        if self.m_find_local is None:
+            return None
         if infohash not in self.m_file_names:
             try:
                 torrent = self.m_http_client.get_bytes(torrent_url, limiter)
@@ -139,6 +157,62 @@ class TorrentDownloader:
             _LOGGER.info(f"Download of {infohash}: already in the library, playing '{file_name}'")
         return stream
 
+    def __main_file(self, infohash: str) -> TorrentFile | None:
+        """The biggest video of a torrent of the client, None when there is none or when its folder cannot be read from here."""
+        files = [file for file in self.m_client.get_files(infohash) if file.paths and is_video_name(file.paths[0])]
+        if not files:
+            return None
+        file = max(files, key=lambda file: file.size)
+        if not any(os.path.isdir(folder) for folder in file.folders):
+            if file.folders not in self.m_unreadable_folders:
+                self.m_unreadable_folders.add(file.folders)
+                _LOGGER.warning(f"Folder of the torrent client not found here ({', '.join(file.folders)}): downloads are not played before their end")
+            return None
+        return file
+
+    def __complete_file(self, infohash: str):
+        file = self.__main_file(infohash) if self.m_client.HAS_FILES else None
+        for path in file.paths if file is not None else ():
+            # The size: a file being moved is there twice
+            if os.path.isfile(path) and os.path.getsize(path) == file.size and os.access(path, os.R_OK):
+                return XTreamCodeFileSystemStream(path)
+        return None
+
+    def __growing_file(self, infohash: str, torrent_url: str, limiter, status: TorrentStatus | None):
+        if status is None:
+            self.download(infohash, torrent_url, limiter)
+            if infohash not in self.m_known:
+                return None  # Not sent
+            # The client may check a torrent it just received before it downloads it
+            deadline = self.m_clock() + FILES_SECONDS
+            while (status is None or status.note) and self.m_clock() < deadline:
+                time.sleep(0.25)
+                status = self.__status(infohash)
+        elif not status.note:
+            self.m_client.prefer_order(infohash)
+
+        if status is None or status.note:
+            return None  # Paused, in error...: the video tells it
+        file = self.__main_file(infohash)
+        if file is None:
+            return None
+
+        path = next((path for path in file.paths if os.path.isfile(path)), None)
+        if path is not None and not os.access(path, os.R_OK):
+            _LOGGER.warning(f"No permission to read '{path}': it is not played before its end")
+            return None
+        if path is None and status.progress > 0 and any(self.m_client.get_pieces(infohash)[1][file.first_piece:file.last_piece + 1]):
+            # The client creates the file with its first piece
+            _LOGGER.warning(f"'{file.paths[0]}' not found here: is the folder of the torrent client mounted at the same path?")
+            return None
+
+        with self.m_lock:
+            pieces = self.m_pieces.get(infohash)
+            if pieces is None:
+                pieces = self.m_pieces[infohash] = TorrentPieces(self.m_client, infohash)
+        _LOGGER.info(f"Download of {infohash}: playing '{file.paths[0]}' while it is downloaded")
+        return GrowingFileStream(file, pieces)
+
     def message_stream(self, title: str, infohash: str, torrent_url: str, limiter=None) -> LiveMessageStream:
         """The stream of a media that can be downloaded: playing it asks for the download and tells its progress.
         torrent_url: where the .torrent is (may hold an API key: never logged as is)."""
@@ -148,6 +222,11 @@ class TorrentDownloader:
     def download(self, infohash: str, torrent_url: str, limiter=None) -> tuple[str, bool]:
         """Send the torrent to the client unless it is or was there. Returns the text shown to the player, and whether
         that is the end: when it is not, follow() tells what comes next."""
+        # A player opens a media several times at once: the torrent is sent once
+        with self.m_download_lock:
+            return self.__download(infohash, torrent_url, limiter)
+
+    def __download(self, infohash: str, torrent_url: str, limiter) -> tuple[str, bool]:
         try:
             status = self.__status(infohash)
             if status is not None:
