@@ -11,6 +11,7 @@ Threading model
 """
 import dataclasses
 import logging
+import os
 import time
 import urllib.parse
 from dataclasses import dataclass
@@ -103,7 +104,7 @@ class Application:
                             trusted_proxies=list(config.server.trusted_proxies))
 
         metadata_resolver = MetadataResolver(self.m_cache, factory.build_metadata_source(config, self.m_http_client), config.global_.cache_miss_expiration_seconds)
-        self.m_downloader = factory.build_torrent_downloader(config, self.m_http_client)
+        self.m_downloader = factory.build_torrent_downloader(config, self.m_http_client, self.__find_local_file)
         self.m_media_providers = {
             provider.name: factory.build_media_provider(provider, metadata_resolver, lambda provider: self.m_event_loop.post(MediaProviderRefreshed(provider)), proxy_registry,
                                                          self.m_http_client, self.__limiter_of(provider.uri), self.m_downloader)
@@ -130,6 +131,18 @@ class Application:
 
     def __limiter_of(self, uri: str):
         return self.m_limiters.get(urllib.parse.urlsplit(uri).hostname)
+
+    def __find_local_file(self, file_name: str):
+        """Stream of the file of that name in the folder providers, None when there is none. Any thread: reads what they published."""
+        file_name = file_name.casefold()
+        for config in self.m_config.media_providers:
+            if config.type != "filesystem":
+                continue
+            for media in self.m_media_providers[config.name].get_media_list():
+                # The file may have moved since the last refresh
+                if os.path.basename(media.get_uri()).casefold() == file_name and media.get_stream().is_available():
+                    return media.get_stream().clone()
+        return None
 
     def get_url(self) -> str:
         # Never write the password to the log file

@@ -1,15 +1,18 @@
 """Download of a torrent asked from a player: playing a c411 movie sends its torrent to the torrent client.
 
 The player sees a LiveMessageStream telling the progress of the download. The finished file lands in the default
-folder of the torrent client: a filesystem provider watching that folder publishes it.
+folder of the torrent client: a filesystem provider watching that folder, or the one it is moved to, publishes it.
+Playing the media again then plays that file.
 """
 import logging
 import threading
 import time
 
 from ..streams.livemessage import LiveMessageStream, MessageSession
-from .client import TorrentError, TorrentStatus
 from ..utils.httpclient import HTTPError
+from .client import TorrentError, TorrentStatus
+from .metainfo import main_video_name
+from .playback import TorrentStream
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -87,8 +90,10 @@ class TorrentDownloader:
     is a finished download (many clients are set to remove a torrent once finished), never downloaded a second time.
     """
 
-    def __init__(self, client, http_client, ffmpeg: str = "ffmpeg", font_file: str | None = None, clock=time.monotonic):
-        """client: torrent.TorrentClientBase. http_client: downloads the .torrent files."""
+    def __init__(self, client, http_client, ffmpeg: str = "ffmpeg", font_file: str | None = None, clock=time.monotonic,
+                 find_local=None):
+        """client: torrent.TorrentClientBase. http_client: downloads the .torrent files.
+        find_local(file name): stream of the file of that name in the library, None when it is not there."""
         self.m_client = client
         self.m_http_client = http_client
         self.m_ffmpeg = ffmpeg
@@ -96,9 +101,43 @@ class TorrentDownloader:
         self.m_clock = clock
         # infohash -> when it was sent, None once seen in the client
         self.m_known = {}
+        self.m_find_local = find_local
+        self.m_file_names = {}  # infohash -> name of its video, None without video. Kept to fetch each .torrent once
+        self.m_unsent = {}      # infohash -> .torrent fetched for its name, until it is sent
 
     def close(self) -> None:
         self.m_client.close()
+
+    def stream(self, title: str, infohash: str, torrent_url: str, limiter=None) -> TorrentStream:
+        """The stream of a media that can be downloaded: the file when the library has it, else message_stream()."""
+        return TorrentStream(lambda: self.find_file(infohash, torrent_url, limiter), self.message_stream(title, infohash, torrent_url, limiter))
+
+    def find_file(self, infohash: str, torrent_url: str, limiter=None):
+        """The stream of the file of this torrent when it was downloaded and the library has it, else None."""
+        if self.m_find_local is None:
+            return None
+        try:
+            status = self.__status(infohash)
+        except TorrentError:
+            return None  # The file may be there and not complete: download() tells what is wrong with the client
+        if (status is not None and status.progress < 1) or (status is None and self.__is_expected(infohash)):
+            return None
+
+        if infohash not in self.m_file_names:
+            try:
+                torrent = self.m_http_client.get_bytes(torrent_url, limiter)
+            except HTTPError as e:
+                _LOGGER.warning(f"File of {infohash}: unable to get the .torrent ({e})")
+                return None
+            self.m_file_names[infohash] = main_video_name(torrent)
+            self.m_unsent[infohash] = torrent
+
+        file_name = self.m_file_names[infohash]
+        stream = self.m_find_local(file_name) if file_name else None
+        if stream is not None:
+            self.m_unsent.pop(infohash, None)
+            _LOGGER.info(f"Download of {infohash}: already in the library, playing '{file_name}'")
+        return stream
 
     def message_stream(self, title: str, infohash: str, torrent_url: str, limiter=None) -> LiveMessageStream:
         """The stream of a media that can be downloaded: playing it asks for the download and tells its progress.
@@ -121,7 +160,7 @@ class TorrentDownloader:
                 _LOGGER.info(f"Download of {infohash}: already done, not sent again")
                 return "Already downloaded", True
 
-            torrent = self.m_http_client.get_bytes(torrent_url, limiter)
+            torrent = self.m_unsent.pop(infohash, None) or self.m_http_client.get_bytes(torrent_url, limiter)
             added = self.m_client.add(torrent, f"{infohash}.torrent")
         except TorrentError as e:
             _LOGGER.error(f"Download of {infohash}: {e}")

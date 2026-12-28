@@ -78,12 +78,13 @@ def build_torrent_client(config, verify_https: bool = True):
     return {"qbittorrent": QBittorrentClient}[config.type](config.uri, config.username, config.password, verify_https)
 
 
-def build_torrent_downloader(config, http_client):
-    """config: AppConfig. None when no torrent section is configured."""
+def build_torrent_downloader(config, http_client, find_local=None):
+    """config: AppConfig. find_local: see TorrentDownloader. None when no torrent section is configured."""
     if config.torrent is None:
         return None
     from .torrent.downloader import TorrentDownloader
-    return TorrentDownloader(build_torrent_client(config.torrent, config.http_client.verify_https), http_client, ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file)
+    return TorrentDownloader(build_torrent_client(config.torrent, config.http_client.verify_https), http_client,
+                             ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file, find_local=find_local)
 
 
 def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefresh_done_cb, proxy_registry, http_client, limiter=None, downloader=None):

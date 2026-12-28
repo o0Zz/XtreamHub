@@ -66,8 +66,11 @@ To see what the filters keep, load everything once and log the result (`*` marks
 - Without `download`, playing a media opens the page of its torrent. With `download: true` and a `torrent` section, it sends
   the torrent to your client and the video shows the progress. Each one is a real download: it counts on your ratio.
 - Closing the player does not stop the download. Playing the media again shows where it is.
-- A torrent that was sent and is not in the client anymore counts as finished. This is remembered until XtreamHub restarts.
-- The files go to the default folder of the torrent client. Add a `filesystem` source on that folder to watch them.
+- The files go to the default folder of the torrent client. Add a `filesystem` source on that folder, or on the one you move them to.
+- A media whose file is in a `filesystem` source is played from there, never downloaded again. The file is recognised by its name:
+  move it, do not rename it, and do not leave it out with `filter_name`.
+- A torrent that was sent, is not in the client anymore and has no file in the library counts as finished. This is remembered until
+  XtreamHub restarts.
 - `torrent.type` is `qbittorrent`, the only client today.
 
 ## Older files

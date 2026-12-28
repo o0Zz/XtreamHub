@@ -1,7 +1,7 @@
 """Torrents listed by the c411 tracker, read from its JSON API (the one its web site uses).
 
 The media are displayed (title, poster, synopsis...). With a downloader, playing one sends its torrent to
-the torrent client and shows the progress; without, its stream redirects to the page of the torrent on the site.
+the torrent client and shows the progress, or plays the file when the library already has it; without, its stream redirects to the page of the torrent on the site.
 """
 import datetime
 import logging
@@ -167,4 +167,4 @@ class ProviderC411(ProviderBase):
         # Torznab download link: the key is in the URL, HTTPClient redacts it in what it logs
         torrent_url = f"{self.m_uri}/api?{urllib.parse.urlencode({'t': 'get', 'id': infohash, 'apikey': self.m_api_key})}"
         metadata.set_extension(EXTENSION)
-        return MediaBase(self.m_downloader.message_stream(filename, infohash, torrent_url, self.m_limiter), media_type, metadata)
+        return MediaBase(self.m_downloader.stream(filename, infohash, torrent_url, self.m_limiter), media_type, metadata)

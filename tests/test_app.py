@@ -212,3 +212,18 @@ def test_nothing_starts_when_the_port_cannot_be_used(application):
         application.start()
     assert not application.m_event_loop.is_running()
     assert not any(provider.is_running() for provider in application.m_media_providers.values())
+
+
+def test_a_download_finds_its_file_in_the_folder_providers(application, tmp_path):
+    find = application._Application__find_local_file
+    assert find("Local Film 2019.mkv") is None  # Not listed yet
+
+    for provider in application.m_media_providers.values():
+        provider.refresh()
+
+    path = tmp_path / "media" / "Films" / "Local Film 2019.mkv"
+    assert find("local film 2019.MKV").get_uri() == str(path)
+    assert find("Other Film 2019.mkv") is None
+    assert find("3.mkv") is None  # Of the playlist
+    path.unlink()
+    assert find("Local Film 2019.mkv") is None

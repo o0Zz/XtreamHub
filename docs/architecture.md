@@ -43,7 +43,7 @@ xtreamhub/
   groups/         movies.py, channels.py (fixed list of channels, alive check)
   server/         what the players see: catalog.py, entryprovider.py (one catalog per set of allowed groups), credentials.py
   streams/        limited.py (counts the connections), livemessage.py (video showing a text), refreshprogress.py
-  torrent/        client.py (base), qbittorrent.py, downloader.py
+  torrent/        client.py (base), qbittorrent.py, downloader.py, metainfo.py (.torrent), playback.py
   admin/          web administration: server.py (JSON API), configfile.py (edits the YAML), sessions.py, static/
   utils/          HTTP client, connection limiter, event loop, cache, URL redaction, m3u and file name parsers...
 tests/            without network, fakes.py holds the shared test doubles
@@ -106,6 +106,8 @@ Background requests go through `HTTPClient`, streams through `limit_stream()`: b
   holds the credentials of the provider. An address chosen by a client is never fetched.
 - `max_connections` counts the media a user plays, not the connections the player opens for one of them.
 - The "Refresh" movie and the c411 downloads are `LiveMessageStream`: ffmpeg draws a text that is updated while it plays.
+- A c411 media is a `TorrentStream`: when it is opened, it plays the file of the torrent if the folder providers have it, else the video
+  that downloads it. The torrent package knows no provider: `app.py` gives it a function that finds a file by its name.
 
 ## Identifiers
 

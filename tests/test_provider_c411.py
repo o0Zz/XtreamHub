@@ -179,7 +179,7 @@ class RecordingDownloader:
     def __init__(self):
         self.streams = []
 
-    def message_stream(self, title, infohash, torrent_url, limiter=None):
+    def stream(self, title, infohash, torrent_url, limiter=None):
         self.streams.append((title, infohash, torrent_url))
         return FakeStream(uri=f"livemessage://download-{infohash}")
 
