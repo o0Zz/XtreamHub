@@ -84,6 +84,9 @@ class LimitedStream(IXTreamCodeStream):
         finally:
             self.m_limiter.release_background()
 
+    def is_open_harmless(self) -> bool:
+        return self.m_stream.is_open_harmless()
+
     def get_uri(self) -> str:
         return self.m_stream.get_uri()
 

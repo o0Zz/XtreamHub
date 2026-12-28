@@ -11,12 +11,11 @@ dependencies = [
     "PyYAML",
     "ruamel.yaml",
     "watchdog",
-    "tmdbv3api==1.7.0",
     "xtreamcodeserver",
 ]
 
 [project.optional-dependencies]
-# Only needed when global.movie_parser is "imdb"
+# Only needed when global.metadata_source is "imdb"
 imdb = ["cinemagoer"]
 
 [dependency-groups]

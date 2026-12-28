@@ -12,7 +12,8 @@ import threading
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler
 
-from xtreamcodeserver.server import ThreadedHTTPServer, _AuthThrottle
+from xtreamcodeserver.auththrottle import AuthThrottle
+from xtreamcodeserver.server import ThreadedHTTPServer
 from xtreamcodeserver.utils.http_utils import HTTPUtils
 
 from ..config import AdminConfig, ConfigError
@@ -52,7 +53,7 @@ class AdminServer:
         # An unknown user takes as long to refuse as a wrong password
         self.m_unknown_user_hash = hash_password(os.urandom(16).hex())
         self.m_trusted_proxies = HTTPUtils.parse_networks(config.trusted_proxies)
-        self.m_throttle = _AuthThrottle(max_failures=5, lockout_seconds=300)
+        self.m_throttle = AuthThrottle(max_failures=5, lockout_seconds=300)
         self.m_sessions = Sessions()
         self.m_edit_lock = threading.Lock()
         self.m_restart_check = (None, False)  # (stamp of the file, running configuration) -> answer

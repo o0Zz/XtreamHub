@@ -19,7 +19,7 @@ class MetadataImdb(MetadataBase):
         import imdb
         self.imdb = imdb.IMDb()
 
-    def parse(self, name, year = None, serie=True):
+    def search(self, name, year = None, serie=True):
         if name == "":
             return None
 

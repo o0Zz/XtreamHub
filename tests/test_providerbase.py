@@ -33,7 +33,7 @@ class RecordingResolver:
     def __init__(self):
         self.resolved = []
 
-    def resolve(self, media, provider_lookup=None):
+    def resolve(self, media, provider_lookup=None, provider_name=None):
         self.resolved.append(media.get_metadata().filename)
         return provider_lookup(media)
 

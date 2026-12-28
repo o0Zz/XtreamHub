@@ -10,7 +10,7 @@ EXAMPLE = os.path.join(os.path.dirname(__file__), "..", "config", "example.yaml"
 
 MINIMAL = {
     "global": {"cache_db": "cache.sqlite"},
-    "http_proxy_server": {"credentials": [{"username": "alice", "password": "secret"}]},
+    "server": {"credentials": [{"username": "alice", "password": "secret"}]},
     "media_providers": [
         {"name": "local", "type": "filesystem", "uri": "/media"},
         {"name": "iptv", "type": "xtreamcode", "uri": "http://provider", "username": "u", "password": "p", "refresh_period_seconds": 60, "max_connection_count": 1},
@@ -41,7 +41,7 @@ def broken(path, value):
 def test_example_configuration_is_valid():
     config = load_config(EXAMPLE)
 
-    assert config.global_.movie_parser == "tmdb"
+    assert config.global_.metadata_source == "tmdb"
     assert config.tmdb.api_key
     assert [provider.type for provider in config.media_providers] == ["xtreamcode", "filesystem"]
     assert config.xmltv_providers[0].name == "xmltv_iptv1"
@@ -57,7 +57,7 @@ def test_minimal_configuration_and_defaults():
     config = parse_config(MINIMAL)
 
     assert config.global_.cache_expiration_seconds == 30 * 24 * 3600
-    assert config.global_.movie_parser is None
+    assert config.global_.metadata_source is None
     assert config.global_.refresh_category is None
     assert config.global_.ffmpeg == "ffmpeg"
     assert config.global_.font_file is None
@@ -102,10 +102,10 @@ def test_empty_proxies_mean_no_proxy():
 @pytest.mark.parametrize("data, message", [
     (broken(["global"], ...), "global: missing"),
     (broken(["global", "cache_db"], ...), "global.cache_db: missing"),
-    (broken(["global", "movie_parser"], "netflix"), "global.movie_parser: unknown value 'netflix'"),
-    (broken(["global", "movie_parser"], "tmdb"), "tmdb: missing"),
-    (broken(["http_proxy_server", "credentials"], []), "http_proxy_server.credentials: at least one account"),
-    (broken(["http_proxy_server", "bind_port"], "8081"), "http_proxy_server.bind_port: expected int, got str"),
+    (broken(["global", "metadata_source"], "netflix"), "global.metadata_source: unknown value 'netflix'"),
+    (broken(["global", "metadata_source"], "tmdb"), "tmdb: missing"),
+    (broken(["server", "credentials"], []), "server.credentials: at least one account"),
+    (broken(["server", "bind_port"], "8081"), "server.bind_port: expected int, got str"),
     (broken(["media_providers", 0, "type"], "ftp"), "media_providers[0].type: unknown value 'ftp'"),
     (broken(["media_providers", 1, "password"], ...), "media_providers[1].password: missing"),
     (broken(["media_providers", 1, "name"], "local"), "media_providers: duplicated name 'local'"),
@@ -188,7 +188,7 @@ def test_c411_download_needs_a_torrent_client():
 
     # Name of the section before it had a type
     data["qbittorrent"] = {key: value for key, value in data["torrent"].items() if key != "type"}
-    with pytest.raises(ConfigError, match="qbittorrent: replaced by the torrent section"):
+    with pytest.raises(ConfigError, match="qbittorrent: replaced by torrent"):
         parse_config(data)
     del data["torrent"]
     assert parse_config(data).torrent == config.torrent
@@ -214,3 +214,25 @@ def test_a_folder_is_listed_periodically_unless_a_period_is_given():
     # The other provider types keep "no period": refreshed on demand only
     data["media_providers"].append({"name": "playlist", "type": "m3u", "uri": "http://example.org/playlist.m3u"})
     assert by_name(parse_config(data))["playlist"] is None
+
+
+@pytest.mark.parametrize("path, value, message", [
+    (["media_providers", 0, "refresh_period_seconds"], 0, r"media_providers\[0\].refresh_period_seconds: expected a positive number"),
+    (["server", "trusted_proxies"], ["172.16.0.0/12", "nonsense"], r"server.trusted_proxies\[1\]: expected an address or a network"),
+])
+def test_values_that_broke_the_application_later(path, value, message):
+    with pytest.raises(ConfigError, match=message):
+        parse_config(broken(path, value))
+
+
+def test_former_names_still_work():
+    data = copy.deepcopy(broken(["global", "metadata_source"], None))
+    del data["global"]["metadata_source"]
+    data["global"]["movie_parser"] = "imdb"
+    data["http_proxy_server"] = data.pop("server")
+    config = parse_config(data)
+    assert (config.global_.metadata_source, config.server.credentials[0].username) == ("imdb", "alice")
+
+    data["server"] = data["http_proxy_server"]
+    with pytest.raises(ConfigError, match="http_proxy_server: replaced by server, remove it"):
+        parse_config(data)

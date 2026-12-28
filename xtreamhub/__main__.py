@@ -73,9 +73,19 @@ def main() -> int:
     admin = None
     if config.admin is not None:
         from .admin.server import AdminServer
-        admin = AdminServer(application, config.admin, args.config, restart)
+        try:
+            admin = AdminServer(application, config.admin, args.config, restart)
+        except OSError as e:
+            _LOGGER.error(f"The web administration cannot listen on {config.admin.bind_addr}:{config.admin.bind_port} ({e})")
+            application.close()
+            return 1
 
-    application.start()
+    try:
+        application.start()
+    except OSError as e:
+        _LOGGER.error(f"The server cannot listen on {config.server.bind_addr}:{config.server.bind_port} ({e})")
+        application.close()
+        return 1
     if admin is not None:
         admin.start()
     _LOGGER.info('XTreamCode server is running ... (Ctrl+C or SIGTERM to quit)')

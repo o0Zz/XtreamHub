@@ -19,7 +19,7 @@ global:
     cache_db: CACHE
     timezone_seconds: +7200   # Paris in summer
 
-http_proxy_server:
+server:
     credentials: [
       { username: "alice", password: "alice-secret", max_connections: 3 }
     ]
@@ -136,7 +136,7 @@ def test_a_rename_is_followed(path):
     (lambda file, version: file.save_item(version, "admin", None, {"username": "x"}), "unknown section"),
     (lambda file, version: file.save_settings(version, {"global": {"cache_db": "/etc/x"}}), "cannot be edited"),
     (lambda file, version: file.save_settings(version, {"logger": {}}), "cannot be edited"),
-    (lambda file, version: file.save_settings(version, {"global": {"movie_parser": "tmdb"}}), "tmdb"),
+    (lambda file, version: file.save_settings(version, {"global": {"metadata_source": "tmdb"}}), "tmdb"),
 ])
 def test_an_invalid_edit_leaves_the_file_untouched(path, change, message):
     before = read(path)
@@ -159,9 +159,9 @@ def test_a_hand_edit_is_never_overwritten(path):
 
 def test_settings(path):
     file = ConfigFile(path)
-    config = file.save_settings(file.read()["version"], {"global": {"movie_parser": "tmdb", "timezone_seconds": 3600}, "tmdb": {"api_key": "k", "language": None},
+    config = file.save_settings(file.read()["version"], {"global": {"metadata_source": "tmdb", "timezone_seconds": 3600}, "tmdb": {"api_key": "k", "language": None},
                                                          "torrent": {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "username": None}})
-    assert (config.global_.movie_parser, config.global_.timezone_seconds, config.tmdb.api_key, config.torrent.uri) == ("tmdb", 3600, "k", "http://192.0.2.1:8080")
+    assert (config.global_.metadata_source, config.global_.timezone_seconds, config.tmdb.api_key, config.torrent.uri) == ("tmdb", 3600, "k", "http://192.0.2.1:8080")
     assert "k" not in file.read()["tmdb"].values()
     assert file.save_settings(file.read()["version"], {"torrent": None}).torrent is None
 
@@ -401,3 +401,23 @@ def test_weak_password_is_reported_until_it_is_changed(path):
 
 def test_a_save_without_a_version_is_refused(client):
     assert client.post("/api/config/settings", {"settings": {"global": {"timezone_seconds": 0}}})[0] == 409
+
+
+def test_a_file_with_the_former_names_can_be_edited(path):
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read()
+    text = text.replace("\nserver:", "\nhttp_proxy_server:").replace("\nglobal:\n", '\ntmdb: { api_key: "k" }\nglobal:\n    movie_parser: "tmdb"  # my choice\n')
+    with open(path, "w", encoding="utf-8") as stream:
+        stream.write(text)
+    file = ConfigFile(path)
+
+    state = file.read()
+    assert (state["users"][0]["username"], state["global"]["metadata_source"]) == ("alice", "tmdb")
+    config = file.save_item(state["version"], "users", "alice", {"max_connections": 7})
+    assert config.server.credentials[0].max_connections == 7
+
+    config = file.save_settings(file.read()["version"], {"global": {"metadata_source": None}})
+    assert config.global_.metadata_source is None
+    with open(path, encoding="utf-8") as stream:
+        text = stream.read()
+    assert "movie_parser" not in text and "# my choice" in text and "\nhttp_proxy_server:" in text

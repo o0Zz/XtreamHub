@@ -353,18 +353,6 @@ wheels = [
 ]
 
 [[package]]
-name = "tmdbv3api"
-version = "1.7.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "requests" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/7c/c153e89c02ca9fbc910b5473360be9688f11b7ef1e9d3930afceb4da818b/tmdbv3api-1.7.0.tar.gz", hash = "sha256:435663da88504bdb4e161f97d36a6b72f7ae5a11abb78abac0a66a7641085b33", size = 12760, upload-time = "2020-11-19T17:11:41.297Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/bc/e6/2c7f08a6637e0bfa04b15bfbb3e89073429997fbe5c780e3a5fec57363ea/tmdbv3api-1.7.0-py2.py3-none-any.whl", hash = "sha256:6238e88516309029bcb12d143d648a81f77b70051fd14c22a5e96569ebb5a9db", size = 15454, upload-time = "2020-11-19T17:11:39.749Z" },
-]
-
-[[package]]
 name = "urllib3"
 version = "2.8.0"
 source = { registry = "https://pypi.org/simple" }
@@ -409,7 +397,6 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "pip-tools", marker = "extra == 'dev'" },
     { name = "pytest", marker = "extra == 'dev'" },
     { name = "requests", specifier = ">=1.0.0" },
 ]
@@ -423,7 +410,6 @@ dependencies = [
     { name = "pyyaml" },
     { name = "requests", extra = ["socks"] },
     { name = "ruamel-yaml" },
-    { name = "tmdbv3api" },
     { name = "watchdog" },
     { name = "xtreamcodeserver" },
 ]
@@ -445,7 +431,6 @@ requires-dist = [
     { name = "pyyaml" },
     { name = "requests", extras = ["socks"] },
     { name = "ruamel-yaml" },
-    { name = "tmdbv3api", specifier = "==1.7.0" },
     { name = "watchdog" },
     { name = "xtreamcodeserver", directory = "xtreamcodeserver" },
 ]

@@ -22,7 +22,8 @@ class XMLTVProviderBase(ThreadStoppable):
     def __init__(self, name, refresh_period_seconds, onrefresh_done_cb):
         ThreadStoppable.__init__(self)
         self.m_name = name
-        self.m_xmltv_channel_list = {}
+        self.m_xmltv_channel_list = None  # Waiting for its publication
+        self.m_channel_count = 0
         self.m_xmltv_channel_list_lock = threading.Lock()
         self.m_onrefresh_done_cb = onrefresh_done_cb
         self.m_refresh_period_seconds = refresh_period_seconds
@@ -30,10 +31,17 @@ class XMLTVProviderBase(ThreadStoppable):
     def get_name(self):
         return self.m_name
 
-    def get_xmltv_channel_list(self) -> dict:
-        """channel id -> XMLTV_EPGChannel of the last successful refresh. Never modified once returned."""
+    def take_xmltv_channel_list(self) -> dict | None:
+        """channel id -> XMLTV_EPGChannel of the last successful refresh, None when it was already taken: a guide is big, the
+        provider does not keep a second one next to what the server publishes."""
         with self.m_xmltv_channel_list_lock:
-            return self.m_xmltv_channel_list
+            channels, self.m_xmltv_channel_list = self.m_xmltv_channel_list, None
+            return channels
+
+    def get_channel_count(self) -> int:
+        """Channels of the last successful refresh."""
+        with self.m_xmltv_channel_list_lock:
+            return self.m_channel_count
 
     def force_refresh(self) -> None:
         """Refresh now instead of waiting for the period. Thread safe, returns at once."""
@@ -57,6 +65,7 @@ class XMLTVProviderBase(ThreadStoppable):
 
         with self.m_xmltv_channel_list_lock:
             self.m_xmltv_channel_list = xmltv_channel_list
+            self.m_channel_count = len(xmltv_channel_list)
 
         if self.m_onrefresh_done_cb is not None:
             self.m_onrefresh_done_cb(self)

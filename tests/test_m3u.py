@@ -72,3 +72,32 @@ http://link
             tvg_id = m3u_entry.get_tvg_id()
         time_endget = time.monotonic()
         assert time_endget - time_startget < 1.0
+
+
+def load(text):
+    m3u = M3u()
+    return m3u.load_from_buffer(text), m3u.get_entries()
+
+
+def test_options_of_other_players_are_not_urls():
+    loaded, [entry] = load("#EXTM3U\n#EXTINF:-1 tvg-id=\"a\",A\n#EXTGRP:News\n#EXTVLCOPT:http-user-agent=x\n#KODIPROP:a=b\n\nhttp://a\n")
+    assert loaded
+    assert (entry.get_url(), entry.get_group_title(), entry.get_name()) == ("http://a", "News", "A")
+
+
+def test_a_line_that_cannot_be_read_only_loses_its_entry(caplog):
+    loaded, entries = load('#EXTM3U\n#EXTINF:-1 no name\nhttp://bad\nhttp://alone\n#EXTINF:-1 a="never closed,B\nhttp://b\n#EXTINF:-1,C\nhttp://c\n')
+    assert loaded
+    assert [entry.get_url() for entry in entries] == ["http://c"]
+    assert "http://" not in caplog.text
+
+
+def test_a_playlist_without_any_valid_entry_is_refused():
+    assert not load("#EXTM3U\nhttp://a\nhttp://b\n")[0]
+    assert load("#EXTM3U\n")[0]
+
+
+def test_attributes_without_quotes():
+    _loaded, [entry, other] = load('#EXTM3U\n#EXTINF:120.5 tvg-id=a.fr group-title="My News" tvg-logo=http://l/a.png,A, the = channel\nhttp://a\n#EXTINF:-1 tvg-id=,B\nhttp://b\n')
+    assert (entry.get_tvg_id(), entry.get_group_title(), entry.get_logo(), entry.get_name(), entry.get_duration()) == ("a.fr", "My News", "http://l/a.png", "A, the = channel", 120.5)
+    assert (other.get_tvg_id(), other.get_name()) == ("", "B")

@@ -5,7 +5,15 @@ import re
 
 _LOGGER = logging.getLogger(__name__)
 
-ExcludedNameList = [
+# What a player can play. A folder also holds subtitles, posters, unfinished downloads...
+VIDEO_EXTENSIONS = frozenset([".mkv", ".mp4", ".avi", ".m4v", ".mov", ".wmv", ".mpg", ".mpeg", ".ts", ".m2ts", ".mts", ".webm", ".flv", ".vob",
+                              ".divx", ".ogv", ".3gp"])
+
+# Longer than the 3 characters an extension usually has
+_LONG_EXTENSIONS = frozenset([".webm", ".mpeg", ".m2ts", ".divx", ".m3u8"])
+
+# A release name holds its title first: it ends at the first of these words
+EXCLUDED_WORDS = frozenset([
     "multi",
     "bluray",
     "x264",
@@ -49,7 +57,7 @@ ExcludedNameList = [
     "unrated",
     "uncut",
     "doc",
-]
+])
 
 class FileNameParser:
     def __init__(self, filename, group_name=""):
@@ -69,19 +77,20 @@ class FileNameParser:
     @staticmethod
     def splitext(filename):
         name_wo_ext, ext = os.path.splitext(filename)
-        if len(ext) > 4:
+        if len(ext) > 4 and ext.lower() not in _LONG_EXTENSIONS:
             return filename, ""
         return name_wo_ext, ext
 
     def __repr__(self):
         return '{"filename": "%s", "title": "%s", "year": %d, "season": %d, "episode": %d, "episode_title": "%s"},\n' % (self.filename, self.title, self.year, self.season, self.episode, self.episode_title)
 
-    def __parse_year(self, filename):
-        match_years = re.findall(r'([1-2][0-9]{3})', filename)
-        if match_years:
-            for year in match_years:
-                if int(year) >= 1900 and int(year) <= datetime.datetime.now().year:
-                    return int(year)
+    @staticmethod
+    def __parse_year(text):
+        """The year between brackets, else the last one: "1917 (2019)", "2001 A Space Odyssey 1968". 0 when there is none."""
+        for pattern in (r"[(\[]\s*([12]\d{3})\s*[)\]]", r"(?<!\d)([12]\d{3})(?!\d|x\d)"):  # Not the 1920 of 1920x1080
+            years = [int(year) for year in re.findall(pattern, text, re.I) if 1900 <= int(year) <= datetime.datetime.now().year]
+            if years:
+                return years[-1]
         return 0
 
     def __parse_title_name(self, title, allow_empty_title=False):
@@ -101,7 +110,7 @@ class FileNameParser:
             if len(word_lower) == 0:
                 continue
 
-            if word_lower in ExcludedNameList:
+            if word_lower in EXCLUDED_WORDS:
                 if len(filtered_title) > 0 or allow_empty_title: #Don't exit now, we didn't determine any title yet
                     break
                 else:
@@ -121,7 +130,7 @@ class FileNameParser:
         season_episode = re.findall(season_regexp, filename, re.I)
         if not season_episode:
             episode_only=True
-            season_regexp = r"[\.|\s](e|episode|épisode|ep|part)\s?(\d{1,2})(?!\d)"
+            season_regexp = r"[\.|\s](e|episode|épisode|ep|part(?=\s?\d\d))\s?(\d{1,2})(?!\d)"  # "Part01" is an episode, "Dune Part 2" a movie
             season_episode = re.findall(season_regexp, filename, re.I)
 
         if season_episode:
@@ -153,7 +162,8 @@ class FileNameParser:
                 self.title = self.__parse_title_name(self.group_name)
 
             self.group_name = self.title
-            self.year = self.__parse_year(filename)
+            # The title of an episode can hold a year too
+            self.year = self.__parse_year(filename[:begin_episode]) or self.__parse_year(filename)
 
             _LOGGER.debug("%s => [Serie] Title: %s / %dx%d / %s" % (filename, self.title, self.season, self.episode, self.episode_title))
             return True
@@ -166,6 +176,8 @@ class FileNameParser:
         self.type = "movie"
         self.title = self.__parse_title_name(filename)
         self.year = self.__parse_year(filename)
+        if self.title == str(self.year):
+            self.year = 0  # "1917.mkv": the title, not the year
 
         _LOGGER.debug("%s =>[Movie] Name: %s / Year: %d" % (filename, self.title, self.year))
         return True

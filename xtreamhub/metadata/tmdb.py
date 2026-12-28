@@ -1,165 +1,147 @@
+"""The Movie Database, https://developer.themoviedb.org/reference"""
 import datetime
 import logging
 import re
-
-from tmdbv3api import TV, Movie, TMDb
+import urllib.parse
 
 from ..media import MediaGenre, MediaMetadata
+from ..utils.httpclient import HTTPError
 from .base import MetadataBase
 
 _LOGGER = logging.getLogger(__name__)
 
-s_genre_map = {
-    28: MediaGenre.action,
-    12: MediaGenre.adventure,
-    16: MediaGenre.animation,
-    35: MediaGenre.comedy,
-    80: MediaGenre.crime,
-    18: MediaGenre.drama,
-    10751: MediaGenre.family,
-    14: MediaGenre.fantasy,
-    36: MediaGenre.history,
-    27: MediaGenre.horror,
-    10402: MediaGenre.music,
-    9648: MediaGenre.mystery,
-    10749: MediaGenre.romance,
-    878: MediaGenre.scifi,
-    53: MediaGenre.thriller,
-    10752: MediaGenre.war,
-    37: MediaGenre.western,
-    99: MediaGenre.misc
+API_URL = "https://api.themoviedb.org/3"
+IMAGE_URL = "https://image.tmdb.org/t/p/"
+TIMEOUT_SECONDS = 10
+
+# Movies and series do not have the same list of genres
+GENRES = {
+    28: (MediaGenre.action,),
+    12: (MediaGenre.adventure,),
+    16: (MediaGenre.animation,),
+    35: (MediaGenre.comedy,),
+    80: (MediaGenre.crime,),
+    99: (MediaGenre.documentary,),
+    18: (MediaGenre.drama,),
+    10751: (MediaGenre.family,),
+    14: (MediaGenre.fantasy,),
+    36: (MediaGenre.history,),
+    27: (MediaGenre.horror,),
+    10402: (MediaGenre.music,),
+    9648: (MediaGenre.mystery,),
+    10749: (MediaGenre.romance,),
+    878: (MediaGenre.scifi,),
+    10770: (MediaGenre.telefilm,),
+    53: (MediaGenre.thriller,),
+    10752: (MediaGenre.war,),
+    37: (MediaGenre.western,),
+    10759: (MediaGenre.action, MediaGenre.adventure),
+    10762: (MediaGenre.family,),                      # Kids
+    10763: (MediaGenre.misc,),                        # News
+    10764: (MediaGenre.misc,),                        # Reality
+    10765: (MediaGenre.scifi, MediaGenre.fantasy),
+    10766: (MediaGenre.drama,),                       # Soap
+    10767: (MediaGenre.misc,),                        # Talk
+    10768: (MediaGenre.war,),                         # War & Politics
 }
+
 
 def search_name(name: str, year) -> str:
     """Title as it is searched: without its year, and without the brackets the year was in.
     "The Fifth Element (1997)" must not be searched as "The Fifth Element ()"."""
-    if year:
-        name = name.replace(str(year), "")
-    name = re.sub(r"\(\s*\)|\[\s*\]", " ", name)
-    return re.sub(r"\s+", " ", name).strip()
+    without_year = name.replace(str(year), "") if year else name
+    without_year = re.sub(r"\(\s*\)|\[\s*\]", " ", without_year)
+    return re.sub(r"\s+", " ", without_year).strip() or name.strip()  # "2012 (2012)": the year is the title
+
+
+def parse_date(text) -> datetime.datetime | None:
+    """"2021-09-15". None when unknown, TMDb then gives an empty text."""
+    try:
+        return datetime.datetime.strptime(text, "%Y-%m-%d")
+    except (TypeError, ValueError):
+        return None
+
+
+def _words(title: str) -> set:
+    return set(re.split(r"[:\- ]", title.lower()))
 
 
 class MetadataTMDb(MetadataBase):
-        #thumbnail_size: w92, w154, w185, w342, w500, original
-        #backdrop_size: w300, w780, w1280, original
-    def __init__(self, api_key, language, thumbnail_size="w500", backdrop_size="w1280"):
-        self.tmdb = TMDb()
-        self.tmdb.api_key = api_key
-        self.tmdb.language = language
-        self.thumbnail_size = thumbnail_size
-        self.backdrop_size = backdrop_size
-        self.tmdb.cache_clear()
+    def __init__(self, http_client, api_key, language, thumbnail_size="w500", backdrop_size="w1280"):
+        """
+        http_client: utils.httpclient.HTTPClient.
+        thumbnail_size: w92, w154, w185, w342, w500, original
+        backdrop_size: w300, w780, w1280, original
+        """
+        self.m_http_client = http_client
+        self.m_api_key = api_key
+        self.m_language = language
+        self.m_thumbnail_size = thumbnail_size
+        self.m_backdrop_size = backdrop_size
 
-    def __genres_from_ids(self, genre_ids):
-        genres = []
-        for genre_id in genre_ids:
-            if genre_id in s_genre_map:
-                genres.append(s_genre_map[genre_id])
+    def __get(self, path: str, **params) -> dict:
+        query = urllib.parse.urlencode({"api_key": self.m_api_key, "language": self.m_language, **params})
+        # Asked for each new media: not worth a line in the log
+        answer = self.m_http_client.get_json(f"{API_URL}/{path}?{query}", timeout_seconds=TIMEOUT_SECONDS, log_level=logging.DEBUG)
+        if not isinstance(answer, dict):
+            raise HTTPError(f"unexpected answer of TMDb to {path}")
+        return answer
 
-        return genres
+    def __search(self, kind: str, name: str) -> list:
+        """kind: "movie" or "tv"."""
+        return self.__get(f"search/{kind}", query=name).get("results") or []
 
-    def parse(self, name, year = None, serie = False):
-        if name == "":
+    def search(self, name, year=None, serie=False):
+        """Raises HTTPError when TMDb does not answer."""
+        if not name:
             return None
 
         name = search_name(name, year)
+        kind = "tv" if serie else "movie"
+        results = self.__search(kind, name)
+        if not results and not serie:
+            kind = "tv"
+            results = self.__search(kind, name)
 
-        #Search for movie (Retrieve partiel movie details)
-        if (serie is True):
-            search = TV().search(name)
-        else:
-            search = Movie().search(name)
-            if len(search) == 0:
-                search = TV().search(name)
-
-        if len(search) == 0:
+        best = self.__choose(results, name, year)
+        if best is None:
             return None
 
-        tmdb_movie = None
-
-        if year: #If year is specified, try to find the correct movie according to year
-            for res in search:
-                date = None
-                if hasattr(res, "release_date"):
-                    date = res.release_date
-                elif hasattr(res, "first_air_date"):
-                    date = res.first_air_date
-                else:
-                    continue
-
-                try:
-                    if (datetime.datetime.strptime(date, '%Y-%m-%d').year == year): #If more than one movie, try to check for the correct year
-                        tmdb_movie = res
-                        break
-                except Exception:
-                    pass #date might not follow format: %Y-%m-%d, - so ignore it
-
-        if tmdb_movie is None:  # If not found, try to find the correct movie by name
-            current_score = -99  # Track the highest similarity score
-
-            name_words = set(re.split(r'[:\- ]', name.lower()))  # Split and lower-case the search term once
-
-            for res in search:
-                title = getattr(res, "title", getattr(res, "name", None))  # Get title or name, if exists
-                if title is None:
-                    continue
-
-                title_words = set(re.split(r'[:\- ]', title.lower()))  # Split and lower-case the title once
-                common_words = name_words & title_words  # Words in both title and search term
-                extra_words = title_words - name_words   # Words in title but not in search term
-
-                score = len(common_words) - len(extra_words)  # Calculate similarity score
-
-                if score > current_score:  # If score is highest, update the match
-                    current_score = score
-                    tmdb_movie = res
-
-        if tmdb_movie is None:
-            return None
-
-        # get cover full url from poster_path
-        cover_full_url = None
-        if tmdb_movie.poster_path:
-            cover_full_url = "https://image.tmdb.org/t/p/" + self.thumbnail_size + tmdb_movie.poster_path
-
-        #get backdrop full url from backdrop_path
-        backdrop_full_url = None
-        if tmdb_movie.backdrop_path:
-            backdrop_full_url = "https://image.tmdb.org/t/p/" + self.backdrop_size + tmdb_movie.backdrop_path
-
-        media_metadata = MediaMetadata()
-        media_metadata.set_rate( tmdb_movie.vote_average )
-        try:
-            if hasattr(tmdb_movie, 'release_date'):
-                media_metadata.release_date = datetime.datetime.strptime(tmdb_movie.release_date, '%Y-%m-%d')
-        except Exception:
-            pass #tmdb_movie.release_date might not follow format: %Y-%m-%d
-
-        if hasattr(tmdb_movie, 'name'):
-            media_metadata.set_title( tmdb_movie.name )
-        if hasattr(tmdb_movie, 'title'):
-            media_metadata.set_title( tmdb_movie.title )
-
-        media_metadata.cover_url = cover_full_url
-        media_metadata.backdrop_url = backdrop_full_url
-        media_metadata.description = tmdb_movie.overview
-        media_metadata.genres = self.__genres_from_ids(tmdb_movie.genre_ids)
-        media_metadata.duration_s = self.__duration_s(tmdb_movie)
-
-        return media_metadata
+        # A serie has a "name" and a "first_air_date", a movie a "title" and a "release_date"
+        metadata = MediaMetadata(title=best.get("title") or best.get("name") or "",
+                                 rate=best.get("vote_average"),
+                                 release_date=parse_date(best.get("release_date") or best.get("first_air_date")),
+                                 description=best.get("overview"))
+        if best.get("poster_path"):
+            metadata.cover_url = IMAGE_URL + self.m_thumbnail_size + best["poster_path"]
+        if best.get("backdrop_path"):
+            metadata.backdrop_url = IMAGE_URL + self.m_backdrop_size + best["backdrop_path"]
+        metadata.genres = list(dict.fromkeys(genre for genre_id in best.get("genre_ids") or [] for genre in GENRES.get(genre_id, ())))
+        metadata.duration_s = self.__duration_s(kind, best.get("id"))
+        return metadata
 
     @staticmethod
-    def __duration_s(tmdb_movie) -> int:
+    def __choose(results: list, name: str, year):
+        """The first result of that year, else the one whose title is the closest. None when there is no result."""
+        if year:
+            for result in results:
+                date = parse_date(result.get("release_date") or result.get("first_air_date"))
+                if date is not None and date.year == year:
+                    return result
+
+        def score(result) -> int:
+            title_words = _words(result.get("title") or result.get("name") or "")
+            return len(_words(name) & title_words) - len(title_words - _words(name))
+        return max(results, key=score, default=None)
+
+    def __duration_s(self, kind: str, media_id) -> int:
         """Duration in seconds, 0 when unknown. The search results do not hold it: one details request, without
-        the extra parts the library appends by default (videos, images, ...) so the answer stays small.
+        any extra part (append_to_response) so the answer stays small.
         A serie gives the usual duration of its episodes."""
         try:
-            if hasattr(tmdb_movie, "title"):
-                minutes = Movie().details(tmdb_movie.id, append_to_response="").runtime
-            else:
-                run_times = TV().details(tmdb_movie.id, append_to_response="").episode_run_time
-                minutes = run_times[0] if run_times else 0
+            details = self.__get(f"{kind}/{media_id}")
+            minutes = details.get("runtime") if kind == "movie" else next(iter(details.get("episode_run_time") or []), 0)
             return int(minutes or 0) * 60
-        except Exception as e:
-            _LOGGER.debug(f"TMDb: no duration for {tmdb_movie.id} ({type(e).__name__})")
+        except (HTTPError, TypeError, ValueError) as e:
+            _LOGGER.debug(f"TMDb: no duration for {kind} {media_id} ({type(e).__name__})")
             return 0

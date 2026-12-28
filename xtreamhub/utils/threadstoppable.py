@@ -1,6 +1,6 @@
 import logging
 import threading
-from abc import abstractmethod
+from abc import ABC, abstractmethod
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -8,7 +8,11 @@ _LOGGER = logging.getLogger(__name__)
 RETRY_SECONDS = 300
 
 
-class ThreadStoppable(threading.Thread):
+class RefreshAborted(Exception):
+    """stop() was called during a refresh."""
+
+
+class ThreadStoppable(threading.Thread, ABC):
     def __init__(self):
         threading.Thread.__init__(self)
         self.m_thread_name = type(self).__name__
@@ -27,8 +31,9 @@ class ThreadStoppable(threading.Thread):
         with self.m_lock:
             self.m_is_running = False
 
-    def sleep(self, aTimeSeconds = None):
-        self.m_signal_event.wait(aTimeSeconds)
+    def sleep(self, seconds=None):
+        """None: until signal() or stop()."""
+        self.m_signal_event.wait(seconds)
         self.m_signal_event.clear()
 
     def sleep_until_refresh(self, period_seconds, ok: bool) -> None:

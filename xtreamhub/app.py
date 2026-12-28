@@ -84,6 +84,7 @@ class Application:
         self.m_entry_provider = UserEntryProvider()
         self.m_entry_provider.set_users(config.server.credentials)
         self.m_epg_provider = XTreamCodeEPGMemoryProvider()
+        self.m_epg_channels = {}  # name of an xmltv provider -> its published channels. Event loop thread only
 
         # Shared by the server (resolves /proxy/ tokens) and the xtreamcode media providers (generate them)
         proxy_registry = XTreamCodeProxyMemoryRegistry()
@@ -101,7 +102,7 @@ class Application:
                             auth_lockout_seconds=config.server.auth_lockout_seconds,
                             trusted_proxies=list(config.server.trusted_proxies))
 
-        metadata_resolver = MetadataResolver(self.m_cache, factory.build_metadata_parser(config), config.global_.cache_miss_expiration_seconds)
+        metadata_resolver = MetadataResolver(self.m_cache, factory.build_metadata_source(config, self.m_http_client), config.global_.cache_miss_expiration_seconds)
         self.m_downloader = factory.build_torrent_downloader(config, self.m_http_client)
         self.m_media_providers = {
             provider.name: factory.build_media_provider(provider, metadata_resolver, lambda provider: self.m_event_loop.post(MediaProviderRefreshed(provider)), proxy_registry,
@@ -141,11 +142,13 @@ class Application:
         self.m_event_loop.process_pending()
 
         for group in self.m_groups.values():
-            if isinstance(group, ChannelGroup) and group.m_verify_alive_seconds:
+            if isinstance(group, ChannelGroup) and group.has_alive_check():
                 group.check_alive()
             group.dump()
 
     def start(self) -> None:
+        """Raises OSError when the server cannot listen on its address. Nothing is started then."""
+        self.m_server.start()
         self.m_event_loop.start()
 
         for group in self.m_groups.values():
@@ -156,8 +159,6 @@ class Application:
 
         for provider in self.m_xmltv_providers.values():
             provider.start()
-
-        self.m_server.start()
 
     def stop(self) -> None:
         self.m_server.stop()
@@ -241,7 +242,7 @@ class Application:
             providers.append({"name": name, "type": types[name], "count": len(provider.get_media_list()),
                               "ok": attempt.ok if attempt else None,
                               "refreshed_seconds_ago": int(time.monotonic() - attempt.ended) if attempt else None})
-        epg = [{"name": name, "count": len(provider.get_xmltv_channel_list())} for name, provider in self.m_xmltv_providers.items()]
+        epg = [{"name": name, "count": provider.get_channel_count()} for name, provider in self.m_xmltv_providers.items()]
         groups = [{"name": name, "count": len(group.get_media_list())} for name, group in self.m_groups.items()]
         return {"streams": streams, "media_providers": providers, "xmltv_providers": epg, "groups": groups}
 
@@ -287,6 +288,10 @@ class Application:
 
         for provider in dict.fromkeys(event.provider for event in events if isinstance(event, XmltvProviderRefreshed)):
             watch = Stopwatch()
-            for epg_channel in catalog.build_epg_channels(provider.get_xmltv_channel_list().values()):
-                self.m_epg_provider.add_channel(epg_channel)
+            channels = provider.take_xmltv_channel_list()
+            if channels is None:
+                continue  # Published by a previous event
+            self.m_epg_channels[provider.get_name()] = catalog.build_epg_channels(channels.values())
+            # The last provider of the configuration wins when several know a channel
+            self.m_epg_provider.set_channels([channel for name in self.m_xmltv_providers for channel in self.m_epg_channels.get(name, ())])
             _LOGGER.info(f"EPG of '{provider.get_name()}' published in {watch}")

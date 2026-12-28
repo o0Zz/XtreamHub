@@ -3,7 +3,8 @@ import datetime
 import pytest
 
 from xtreamhub.media import MediaMetadata, MediaType
-from xtreamhub.metadata.resolver import MetadataResolver, cache_key
+from xtreamhub.metadata.resolver import FAILURE_EXPIRATION_SECONDS, MAX_FAILURES_IN_A_ROW, PAUSE_SECONDS, MetadataResolver, cache_key
+from xtreamhub.utils.threadstoppable import RefreshAborted
 
 from .fakes import make_media
 
@@ -14,7 +15,7 @@ class FakeParser:
         self.error = error
         self.calls = []
 
-    def parse(self, name, year=None, serie=False):
+    def search(self, name, year=None, serie=False):
         self.calls.append((name, year, serie))
         if self.error:
             raise self.error
@@ -155,3 +156,55 @@ def test_unreadable_cache_entry_is_ignored():
     parser = FakeParser(online())
 
     assert MetadataResolver(cache, parser).resolve(movie()).cover_url == "http://online/cover.jpg"
+
+
+@pytest.mark.parametrize("cover", [None, "http://provider/logo.png"])
+def test_a_failure_is_not_kept_as_a_result(cover):
+    # Non regression: a media that had a cover kept the empty result of a failure for 30 days
+    clock = Clock()
+    source = FakeParser(error=OSError("network down"))
+    resolver = MetadataResolver({}, source, clock=clock)
+
+    resolver.resolve(movie(cover=cover))
+    clock.now += FAILURE_EXPIRATION_SECONDS + 1
+    source.error, source.result = None, online()
+
+    assert resolver.resolve(movie(cover=cover)).description == "Online description"
+
+
+def test_a_stopped_refresh_is_neither_hidden_nor_cached():
+    cache = {}
+
+    def aborted_lookup(media):
+        raise RefreshAborted()
+
+    with pytest.raises(RefreshAborted):
+        MetadataResolver(cache).resolve(movie(), aborted_lookup)
+    assert cache == {}
+
+
+def test_a_source_that_is_down_is_left_alone_for_a_while():
+    clock = Clock()
+    cache = {}
+    source = FakeParser(error=OSError("timeout"))
+    resolver = MetadataResolver(cache, source, clock=clock)
+
+    for number in range(50):
+        resolver.resolve(movie(f"Movie {number}"))
+    assert len(source.calls) == MAX_FAILURES_IN_A_ROW
+    assert len(cache) == MAX_FAILURES_IN_A_ROW  # The others were not searched: the next refresh does
+
+    clock.now += PAUSE_SECONDS
+    source.error, source.result = None, online()
+    assert resolver.resolve(movie("Movie 49")).cover_url
+
+
+def test_a_provider_that_is_down_does_not_stop_the_others():
+    def failing_lookup(media):
+        raise OSError("down")
+
+    resolver = MetadataResolver({})
+    for number in range(MAX_FAILURES_IN_A_ROW):
+        resolver.resolve(movie(f"Movie {number}"), failing_lookup, "first")
+    found = resolver.resolve(movie("Dune"), lambda media: MediaMetadata(cover_url="http://second/cover.jpg"), "second")
+    assert found.cover_url == "http://second/cover.jpg"

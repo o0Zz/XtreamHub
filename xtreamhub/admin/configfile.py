@@ -22,7 +22,7 @@ _SECRET_KEYS = frozenset(["password", "api_key"])
 
 # section -> (path of the list in the file, key naming an item, keys that can be edited)
 LISTS = {
-    "users": (("http_proxy_server", "credentials"), "username",
+    "users": (("server", "credentials"), "username",
               frozenset(["username", "password", "max_connections", "enable", "expiration_date", "groups"])),
     "media_providers": (("media_providers",), "name",
                         frozenset(["name", "type", "uri", "username", "password", "method", "refresh_period_seconds", "max_connection_count",
@@ -36,10 +36,14 @@ LISTS = {
 
 # Paths, ports and logger are only edited by hand: a mistake there locks the administrator out
 SETTINGS = {
-    "global": frozenset(["movie_parser", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
+    "global": frozenset(["metadata_source", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
     "torrent": frozenset(["type", "uri", "username", "password"]),
 }
+
+
+# Sections of older files that are edited under the name they have
+_FORMER_NAMES = {"server": "http_proxy_server"}
 
 
 class ConfigConflict(Exception):
@@ -109,7 +113,7 @@ def _check_keys(changes, allowed, path: str) -> None:
 def _items_of(data: dict, section: str) -> list:
     path, _key, _allowed = LISTS[section]
     for name in path[:-1]:
-        data = data[name]
+        data = data[name] if data.get(name) is not None else data[_FORMER_NAMES[name]]
     if data.get(path[-1]) is None:
         data[path[-1]] = []
     items = data[path[-1]]
@@ -159,26 +163,32 @@ def _delete_item(data: dict, section: str, name: str) -> None:
     items.remove(target)
 
 
-def _rename_qbittorrent(data: dict) -> None:
-    """The "qbittorrent" section of older files becomes "torrent", at the same place, with its comments."""
-    section = data.get("qbittorrent")
-    if section is None or data.get("torrent") is not None:
-        return
-    data.pop("torrent", None)
+def _rename_key(data: dict, former: str, name: str) -> bool:
+    """`former` becomes `name`, at the same place, with its comments. False when there is nothing to rename."""
+    if data.get(former) is None or data.get(name) is not None:
+        return False
+    data.pop(name, None)
     if isinstance(data, CommentedMap):
-        data.insert(list(data).index("qbittorrent"), "torrent", section)
-        if "qbittorrent" in data.ca.items:
-            data.ca.items["torrent"] = data.ca.items.pop("qbittorrent")
-        section.insert(0, "type", _to_yaml("qbittorrent"))
+        data.insert(list(data).index(former), name, data[former])
+        if former in data.ca.items:
+            data.ca.items[name] = data.ca.items.pop(former)
     else:
-        data["torrent"] = section
-        section["type"] = "qbittorrent"
-    del data["qbittorrent"]
+        data[name] = data[former]
+    del data[former]
+    return True
+
+
+def _rename_former_settings(data: dict) -> None:
+    _rename_key(data["global"], "movie_parser", "metadata_source")
+    if _rename_key(data, "qbittorrent", "torrent"):
+        if isinstance(data["torrent"], CommentedMap):
+            data["torrent"].insert(0, "type", _to_yaml("qbittorrent"))
+        else:
+            data["torrent"]["type"] = "qbittorrent"
 
 
 def _save_settings(data: dict, settings: dict) -> None:
-    if "torrent" in settings:
-        _rename_qbittorrent(data)
+    _rename_former_settings(data)
     for name, changes in settings.items():
         if changes is None:
             if data.get(name) is not None:
@@ -212,7 +222,7 @@ class ConfigFile:
         """What the administration can edit, without the secrets. `version` is to be given back when saving."""
         text, version = self.__read()
         data = yaml.safe_load(text)
-        _rename_qbittorrent(data)
+        _rename_former_settings(data)
         answer = {"version": version}
         for section, (_path, _key, allowed) in LISTS.items():
             answer[section] = [{key: _to_json(key, value) for key, value in item.items() if key in allowed} for item in _items_of(data, section)]
@@ -298,8 +308,8 @@ class ConfigFile:
                 stream.flush()
                 os.fsync(stream.fileno())
             config = load_config(temporary)
-            if config.global_.movie_parser == "imdb" and importlib.util.find_spec("imdb") is None:
-                raise ConfigError("global.movie_parser: 'imdb' is not installed here")
+            if config.global_.metadata_source == "imdb" and importlib.util.find_spec("imdb") is None:
+                raise ConfigError("global.metadata_source: 'imdb' is not installed here")
             os.chmod(temporary, stat.st_mode & 0o777)
             if hasattr(os, "chown"):
                 os.chown(temporary, stat.st_uid, stat.st_gid)

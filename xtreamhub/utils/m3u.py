@@ -1,46 +1,64 @@
 import logging
+import re
 
 from .httpclient import HTTPError
 from .stopwatch import Stopwatch
 
 _LOGGER = logging.getLogger(__name__)
 
+_DURATION = re.compile(r"#EXTINF:\s*(-?\d+(?:\.\d+)?)")
+
+
 class M3uEntry:
 
     def __init__(self):
         self.url = None
+        self.duration = -1.0
         self.properties = {}
 
-    def parse_extinfo(self, m3u_extinfo):
-        ##EXTINF:-1 key1="value1" key2="value2", name
-        try:
-            self.properties = {}
-            current_pos = 0
+    def parse_extinfo(self, m3u_extinfo) -> bool:
+        """#EXTINF:-1 key1="value1" key2=value2, name
 
+        False when the line cannot be understood."""
+        self.properties = {}
+        duration = _DURATION.match(m3u_extinfo)
+        if duration:
+            self.duration = float(duration.group(1))
+
+        current_pos = 0
+        try:
             while True:
                 comma_pos = m3u_extinfo.index(',', current_pos) + 1
                 key_pos = m3u_extinfo.find('=', current_pos)
 
-                if  (key_pos == -1) or (key_pos > comma_pos):
-                    if comma_pos != -1:
-                        self.properties["name"] = m3u_extinfo[comma_pos:]
-                    break
+                if key_pos == -1 or key_pos > comma_pos:
+                    self.properties["name"] = m3u_extinfo[comma_pos:]
+                    return True
 
                 key = m3u_extinfo[current_pos:key_pos].strip().split(' ')[-1]
-                value_start = m3u_extinfo.index( '"', current_pos ) + 1
-                value_end = m3u_extinfo.index( '"', value_start)
+                value_start = key_pos + 1
+                while m3u_extinfo[value_start] == ' ':
+                    value_start += 1
+
+                if m3u_extinfo[value_start] == '"':
+                    value_start += 1
+                    value_end = m3u_extinfo.index('"', value_start)
+                    current_pos = value_end + 1
+                else:  # Without quotes: until the next space or comma
+                    space_pos = m3u_extinfo.find(' ', value_start)
+                    comma_pos = m3u_extinfo.index(',', value_start)
+                    value_end = comma_pos if space_pos == -1 else min(space_pos, comma_pos)
+                    current_pos = value_end
                 self.properties[key.lower()] = m3u_extinfo[value_start:value_end]
-                current_pos = value_end + 1
-
-        except AttributeError as e:
-            _LOGGER.error(f"M3u file parse AttributeError: {e}")
-            return False
-        except Exception as ex:
-            _LOGGER.exception(f"M3u file parse Exception: {ex}")
-            _LOGGER.error(f"M3u file parse Exception: {ex}")
+        except (ValueError, IndexError):  # No name, or a quote that is never closed
             return False
 
-        return True
+    def get_duration(self) -> float:
+        """Seconds. A live channel has -1 or 0."""
+        return self.duration
+
+    def set_default_group_title(self, group_title) -> None:
+        self.properties.setdefault("group-title", group_title)
 
     def get_name(self):
         return self.properties.get("name")
@@ -61,9 +79,6 @@ class M3uEntry:
     def get_tvg_id(self):
         return self.properties.get("tvg-id")
 
-    def is_valid(self):
-        return len(self.properties) > 0
-
 class M3u:
 
     def __init__(self):
@@ -82,7 +97,7 @@ class M3u:
                 _LOGGER.error(f"Unable to download the playlist ({e})")
         else:
             try:
-                with open(uri, encoding="utf-8") as m3u_file:
+                with open(uri, encoding="utf-8", errors="replace") as m3u_file:
                     buffer_str = m3u_file.read()
             except OSError as e:
                 _LOGGER.error(f"Unable to read the playlist '{uri}' ({e})")
@@ -99,40 +114,38 @@ class M3u:
         lines = buffer_str.splitlines()
 
         if not lines or "#EXTM3U" not in lines[0]:
-            _LOGGER.error("Error while parsin M3U data (#EXTM3U not found) !")
+            _LOGGER.error("Error while parsing M3U data (#EXTM3U not found) !")
             return False
 
         self.clear()
 
         m3u_entry = None
-        m3u_line_num = 0
+        ignored_lines = []
 
-        for line in lines:
-            m3u_line_num = m3u_line_num + 1
-            if line.startswith('#EXTM3U'):
-               continue
-
-            if len(line) == 0:
-                continue
-
+        for line_number, line in enumerate(lines, start=1):
+            line = line.strip()
             if line.startswith('#EXTINF:'):
                 m3u_entry = M3uEntry()
                 if not m3u_entry.parse_extinfo(line):
-                    _LOGGER.error("Unable to parse M3U (Line: %d)" % (m3u_line_num))
-                    return False
-
-                continue
-
-            if m3u_entry is None:
-                _LOGGER.error("Incorrect M3U, expecting #EXTINF before URL (Line: %d)" % (m3u_line_num))
-                return False
-
-            if m3u_entry.is_valid():
+                    ignored_lines.append(line_number)
+                    m3u_entry = None
+            elif line.startswith('#EXTGRP:') and m3u_entry is not None:
+                m3u_entry.set_default_group_title(line[len('#EXTGRP:'):].strip())
+            elif not line or line.startswith('#'):
+                continue  # Comments and options of other players (#EXTVLCOPT, #KODIPROP)
+            elif m3u_entry is not None:
                 m3u_entry.set_url(line)
                 self.m3u_entries.append(m3u_entry)
                 m3u_entry = None
+            elif not ignored_lines or ignored_lines[-1] < line_number - 1:  # Else the URL of the line just ignored
+                ignored_lines.append(line_number)
 
-        _LOGGER.info(f"M3U parsed in {watch} (Lines: {m3u_line_num}, Entries: {len(self.m3u_entries)})")
+        if ignored_lines:
+            _LOGGER.warning(f"M3U: {len(ignored_lines)} entries ignored, they cannot be read (First one: line {ignored_lines[0]})")
+            if not self.m3u_entries:
+                return False
+
+        _LOGGER.info(f"M3U parsed in {watch} (Lines: {len(lines)}, Entries: {len(self.m3u_entries)})")
         return True
 
     def get_entries(self):

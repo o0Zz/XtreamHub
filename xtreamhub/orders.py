@@ -6,7 +6,7 @@ from abc import ABC, abstractmethod
 class OrderType(enum.Enum):
     Asc = 1
     Desc = 2
-    List = 3   # Custom order given by a list of regular expressions (OrderName only)
+    Custom = 3   # Custom order given by a list of regular expressions (OrderName only)
 
 
 class OrderBase(ABC):
@@ -25,7 +25,7 @@ class OrderBase(ABC):
 
 
 class OrderName(OrderBase):
-    """By file name. With OrderType.List: media matching the first expression of the list come first, then the
+    """By file name. With OrderType.Custom: media matching the first expression of the list come first, then the
     second, ... and the ones matching nothing come last. Inside a rank the incoming order is kept."""
 
     def __init__(self, order_type=OrderType.Asc, custom_list=None):
@@ -40,7 +40,7 @@ class OrderName(OrderBase):
         return next((rank for rank, pattern in enumerate(self.m_patterns) if pattern.search(filename)), len(self.m_patterns))
 
     def order(self, medias) -> list:
-        if self.m_order_type == OrderType.List:
+        if self.m_order_type == OrderType.Custom:
             return sorted(medias, key=self.__rank)
         return OrderBase.order(self, medias)
 

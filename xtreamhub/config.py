@@ -4,6 +4,7 @@ Everything the application reads from the configuration file goes through `load_
 missing key is reported once at startup with its path (`groups[2].order.by`) instead of a KeyError later.
 """
 import datetime
+import ipaddress
 import re
 from dataclasses import dataclass, field
 
@@ -14,7 +15,7 @@ from .utils.passwordhash import is_password_hash
 MEDIA_PROVIDER_TYPES = ("m3u", "filesystem", "xtreamcode", "c411")
 XMLTV_PROVIDER_TYPES = ("xtreamcode",)
 XTREAMCODE_METHODS = ("m3u", "api")
-MOVIE_PARSERS = ("imdb", "tmdb")
+METADATA_SOURCES = ("imdb", "tmdb")
 TORRENT_TYPES = ("qbittorrent",)
 GROUP_MODES = ("channels", "movies")
 ORDER_BY = ("name", "rate", "year")
@@ -56,7 +57,7 @@ class GlobalConfig:
     cache_db: str
     cache_expiration_seconds: int = DEFAULT_CACHE_EXPIRATION_SECONDS
     cache_miss_expiration_seconds: int = DEFAULT_CACHE_MISS_EXPIRATION_SECONDS
-    movie_parser: str | None = None
+    metadata_source: str | None = None
     timezone_seconds: int = 0
     refresh_category: str | None = None   # Category of the "Refresh" movie, None: not published
     ffmpeg: str = "ffmpeg"                # Program generating the live videos (Refresh movie)
@@ -219,6 +220,14 @@ class _Section:
     def has(self, key):
         return self.data.get(key) is not None
 
+    def current_name(self, key, former_key) -> str:
+        """The one of the two the file uses: files written before a key was renamed still work."""
+        if not self.has(former_key):
+            return key
+        if self.has(key):
+            raise ConfigError(f"{self._path(former_key)}: replaced by {self._path(key)}, remove it")
+        return former_key
+
     def get(self, key, expected_type, default=_MISSING, choices=None):
         value = self.data.get(key)
         if value is None:
@@ -263,6 +272,23 @@ class _Section:
             if not isinstance(item, item_type):
                 raise ConfigError(f"{self._path(key)}[{index}]: expected {item_type.__name__}, got {type(item).__name__} ({item!r})")
         return tuple(value)
+
+
+def _parse_refresh_period(section: _Section, default: int | None = None) -> int | None:
+    seconds = section.get("refresh_period_seconds", int, default=default)
+    if seconds is not None and seconds <= 0:
+        raise ConfigError(f"{section.path}.refresh_period_seconds: expected a positive number, got {seconds} (remove it to load the source once)")
+    return seconds
+
+
+def _parse_networks(section: _Section, key: str) -> tuple:
+    networks = section.list_of(key, str)
+    for index, network in enumerate(networks):
+        try:
+            ipaddress.ip_network(network, strict=False)
+        except ValueError:
+            raise ConfigError(f"{section.path}.{key}[{index}]: expected an address or a network like 172.16.0.0/12, got {network!r}") from None
+    return networks
 
 
 def _parse_filter(section: _Section, key: str, item_type=str, regex=False, choices=None) -> FilterConfig | None:
@@ -371,7 +397,7 @@ def _parse_media_provider(section: _Section) -> MediaProviderConfig:
         query=_parse_query(section) if is_c411 else {},
         download=section.get("download", bool, default=False) if is_c411 else False,
         pages=_parse_pages(section) if is_c411 else 1,
-        refresh_period_seconds=section.get("refresh_period_seconds", int, default=default_refresh_period_seconds),
+        refresh_period_seconds=_parse_refresh_period(section, default_refresh_period_seconds),
         username=section.get("username", str) if is_xtreamcode else None,
         password=section.get("password", str) if is_xtreamcode else None,
         method=section.get("method", str, default="api", choices=XTREAMCODE_METHODS),
@@ -387,7 +413,7 @@ def _parse_xmltv_provider(section: _Section) -> XmltvProviderConfig:
         uri=section.get("uri", str),
         username=section.get("username", str),
         password=section.get("password", str),
-        refresh_period_seconds=section.get("refresh_period_seconds", int, default=None),
+        refresh_period_seconds=_parse_refresh_period(section),
         override_timezone_seconds=section.get("override_timezone_seconds", int, default=None),
     )
 
@@ -427,7 +453,7 @@ def _parse_admin(section: _Section | None) -> AdminConfig | None:
         users=users,
         bind_addr=section.get("bind_addr", str, default="0.0.0.0"),
         bind_port=section.get("bind_port", int, default=8082),
-        trusted_proxies=section.list_of("trusted_proxies", str),
+        trusted_proxies=_parse_networks(section, "trusted_proxies"),
     )
 
 
@@ -461,7 +487,7 @@ def _parse_server(section: _Section, group_names=()) -> ServerConfig:
         request_timeout_seconds=section.get("request_timeout_seconds", int, default=30),
         max_auth_failures=section.get("max_auth_failures", int, default=10),
         auth_lockout_seconds=section.get("auth_lockout_seconds", int, default=300),
-        trusted_proxies=section.list_of("trusted_proxies", str),
+        trusted_proxies=_parse_networks(section, "trusted_proxies"),
     )
 
 
@@ -475,18 +501,14 @@ def _unique(items, path):
 
 
 def _parse_torrent(root) -> TorrentConfig | None:
-    section = root.section("torrent", default=None)
-    legacy = root.section("qbittorrent", default=None)  # Name of this section before it had a type
-    if legacy is not None:
-        if section is not None:
-            raise ConfigError("qbittorrent: replaced by the torrent section, remove it")
-        section = legacy
+    name = root.current_name("torrent", "qbittorrent")
+    section = root.section(name, default=None)
     if section is None:
         return None
     # YAML reads an all-digit password as a number: accept it
     password = section.get("password", (str, int), default=None)
     return TorrentConfig(
-        type="qbittorrent" if legacy is not None else section.get("type", str, choices=TORRENT_TYPES),
+        type="qbittorrent" if name == "qbittorrent" else section.get("type", str, choices=TORRENT_TYPES),
         uri=section.get("uri", str),
         username=section.get("username", str, default=None),
         password=None if password is None else str(password),
@@ -501,7 +523,7 @@ def parse_config(data) -> AppConfig:
         cache_db=global_section.get("cache_db", str),
         cache_expiration_seconds=global_section.get("cache_expiration_seconds", int, default=DEFAULT_CACHE_EXPIRATION_SECONDS),
         cache_miss_expiration_seconds=global_section.get("cache_miss_expiration_seconds", int, default=DEFAULT_CACHE_MISS_EXPIRATION_SECONDS),
-        movie_parser=global_section.get("movie_parser", str, default=None, choices=MOVIE_PARSERS),
+        metadata_source=global_section.get(global_section.current_name("metadata_source", "movie_parser"), str, default=None, choices=METADATA_SOURCES),
         timezone_seconds=global_section.get("timezone_seconds", int, default=0),
         refresh_category=global_section.get("refresh_category", str, default=None),
         ffmpeg=global_section.get("ffmpeg", str, default="ffmpeg"),
@@ -509,7 +531,7 @@ def parse_config(data) -> AppConfig:
     )
 
     tmdb = None
-    if global_config.movie_parser == "tmdb":
+    if global_config.metadata_source == "tmdb":
         tmdb_section = root.section("tmdb")
         tmdb = TmdbConfig(
             api_key=tmdb_section.get("api_key", str),
@@ -539,7 +561,7 @@ def parse_config(data) -> AppConfig:
 
     return AppConfig(
         global_=global_config,
-        server=_parse_server(root.section("http_proxy_server"), {group.name for group in groups}),
+        server=_parse_server(root.section(root.current_name("server", "http_proxy_server")), {group.name for group in groups}),
         http_client=http_client,
         media_providers=media_providers,
         groups=groups,

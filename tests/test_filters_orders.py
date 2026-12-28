@@ -82,7 +82,7 @@ def test_orders():
 def test_custom_order_ranks_by_first_matching_expression():
     medias = [media("TF1 SD"), media("TF1 backup"), media("TF1 FHD"), media("TF1 HD"), media("TF1 HD 2")]
 
-    ordered = OrderName(OrderType.List, [".*FHD.*", ".*hd.*", ".*SD.*"]).order(medias)
+    ordered = OrderName(OrderType.Custom, [".*FHD.*", ".*hd.*", ".*SD.*"]).order(medias)
 
     # "TF1 FHD" also matches ".*hd.*": the first expression wins. Unmatched media come last, incoming order kept.
     assert filenames(ordered) == ["TF1 FHD", "TF1 HD", "TF1 HD 2", "TF1 SD", "TF1 backup"]

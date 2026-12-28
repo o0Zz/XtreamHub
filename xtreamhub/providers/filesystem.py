@@ -7,31 +7,37 @@ from watchdog.observers import Observer
 from xtreamcodeserver.stream.filesystemstream import XTreamCodeFileSystemStream
 
 from ..media import MediaBase, MediaType
-from ..utils.filenameparser import FileNameParser
+from ..utils.filenameparser import VIDEO_EXTENSIONS, FileNameParser
 from .base import ProviderBase, ProviderError, metadata_from_name
 
 _LOGGER = logging.getLogger(__name__)
+
+
+def is_video(path: str) -> bool:
+    return os.path.splitext(path)[1].lower() in VIDEO_EXTENSIONS
 
 
 class _RefreshOnChange(FileSystemEventHandler):
     def __init__(self, provider):
         self.m_provider = provider
 
-    def on_created(self, event):
+    def __refresh(self, event):
         _LOGGER.debug(f"Monitor event => {event}")
-        self.m_provider.force_refresh()
+        if event.is_directory or is_video(os.fsdecode(event.src_path)) or is_video(os.fsdecode(event.dest_path or "")):
+            self.m_provider.force_refresh()
+
+    def on_created(self, event):
+        self.__refresh(event)
 
     def on_deleted(self, event):
-        _LOGGER.debug(f"Monitor event => {event}")
-        self.m_provider.force_refresh()
+        self.__refresh(event)
 
     def on_moved(self, event):
-        _LOGGER.debug(f"Monitor event => {event}")
-        self.m_provider.force_refresh()
+        self.__refresh(event)
 
 
 class ProviderFilesystem(ProviderBase):
-    """Media files of a folder (recursive).
+    """Video files of a folder (recursive), the other files are ignored.
 
     Reloaded when the system reports that a file appeared, disappeared or was renamed, and on force_refresh().
     The system does not report every change (network share, change made outside a container), so the folder
@@ -93,6 +99,8 @@ class ProviderFilesystem(ProviderBase):
         for root, _dirs, filenames in sorted(os.walk(self.m_uri)):
             for filename in sorted(filenames):
                 self._check_not_stopped()
+                if not is_video(filename):
+                    continue
 
                 fullpath = os.path.join(root, filename)
                 try:

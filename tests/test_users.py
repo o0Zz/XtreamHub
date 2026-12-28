@@ -15,7 +15,7 @@ UTC = datetime.UTC
 
 def with_user(**rights):
     data = copy.deepcopy(MINIMAL)
-    data["http_proxy_server"]["credentials"][0].update(rights)
+    data["server"]["credentials"][0].update(rights)
     return data
 
 
@@ -43,7 +43,7 @@ def test_invalid_rights(rights, message):
 
 def test_duplicated_username():
     data = with_user()
-    data["http_proxy_server"]["credentials"] *= 2
+    data["server"]["credentials"] *= 2
     with pytest.raises(ConfigError, match="duplicated username 'alice'"):
         parse_config(data)
 

@@ -52,7 +52,7 @@ def tf1_provider(fhd_available=False):
     ])
 
 
-ORDER = OrderName(OrderType.List, [".*FHD.*", ".*HD.*", ".*SD.*"])
+ORDER = OrderName(OrderType.Custom, [".*FHD.*", ".*HD.*", ".*SD.*"])
 
 
 def test_channel_group_publishes_first_stream_in_order_without_network():
@@ -172,7 +172,7 @@ def test_stream_that_raises_is_dead_and_the_check_goes_on():
     provider.media_list[1].get_stream().is_available = refused
     group = ChannelGroup([provider], "tnt", "TNT", 60)
     group.add_channel("TF1", [FilterName(["TF1"], None)], ORDER)
-    group.add_channel("M6", [FilterName(["M6|TF1 SD"], None)], OrderName(OrderType.List, [".*M6.*"]))
+    group.add_channel("M6", [FilterName(["M6|TF1 SD"], None)], OrderName(OrderType.Custom, [".*M6.*"]))
     group.refresh()
 
     assert group.check_alive() is True

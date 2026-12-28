@@ -113,3 +113,29 @@ def test_watcher_reloads_on_a_rename_as_on_a_creation_or_a_deletion(folder):
         provider.m_reload_requested.clear()
         handler.dispatch(event)
         assert provider.m_reload_requested.is_set(), event
+
+
+def test_only_video_files_are_published(folder):
+    for name in ("film.srt", "film.nfo", "poster.jpg", "film.mkv.part", "Other.WEBM"):
+        (folder / "Films" / name).write_bytes(b"")
+    done = []
+    provider = make_provider(folder, done)
+    provider.refresh()
+    assert filenames(provider) == ["Old Name 2019.mkv", "Other.WEBM"]
+
+    (folder / "Films" / "new.srt").write_bytes(b"")
+    provider.refresh()
+    assert len(done) == 1  # Nothing to publish
+
+
+def test_watcher_ignores_what_is_not_a_video(folder):
+    from watchdog.events import DirDeletedEvent, FileCreatedEvent, FileMovedEvent
+
+    from xtreamhub.providers.filesystem import _RefreshOnChange
+
+    provider = make_provider(folder, [])
+    handler = _RefreshOnChange(provider)
+    for event, expected in ((FileCreatedEvent("a.srt"), False), (FileMovedEvent("a.part", "a.mkv"), True), (DirDeletedEvent("Films"), True)):
+        provider.m_reload_requested.clear()
+        handler.dispatch(event)
+        assert provider.m_reload_requested.is_set() is expected, event

@@ -22,7 +22,7 @@ _ORDER_CLASSES = {
 _ORDER_TYPES = {
     "asc": OrderType.Asc,
     "desc": OrderType.Desc,
-    "custom": OrderType.List,
+    "custom": OrderType.Custom,
 }
 
 
@@ -57,18 +57,18 @@ def build_group(config: GroupConfig, media_providers: dict, on_changed=None):
     return group
 
 
-def build_metadata_parser(config):
+def build_metadata_source(config, http_client):
     """config: AppConfig. Returns None when no online metadata source is configured."""
-    # Imported on demand: each source drags its own dependencies (cinemagoer is optional)
-    if config.global_.movie_parser == "tmdb":
+    # Imported on demand: cinemagoer is optional
+    if config.global_.metadata_source == "tmdb":
         from .metadata.tmdb import MetadataTMDb
-        return MetadataTMDb(config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size)
-    if config.global_.movie_parser == "imdb":
+        return MetadataTMDb(http_client, config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size)
+    if config.global_.metadata_source == "imdb":
         try:
             from .metadata.imdb_ import MetadataImdb
             return MetadataImdb()
         except ImportError:
-            raise ConfigError("global.movie_parser: 'imdb' needs the optional dependency (uv sync --extra imdb)") from None
+            raise ConfigError("global.metadata_source: 'imdb' needs the optional dependency (uv sync --extra imdb)") from None
     return None
 
 

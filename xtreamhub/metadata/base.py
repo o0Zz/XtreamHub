@@ -2,7 +2,7 @@ from abc import ABC, abstractmethod
 
 from ..media import MediaGenre
 
-s_genre_map = {
+GENRES = {
     "action": MediaGenre.action,
     "aventure": MediaGenre.adventure,
     "adventure": MediaGenre.adventure,
@@ -56,7 +56,7 @@ class MetadataBase(ABC):
     """An online source of metadata (TMDb, IMDb)."""
 
     @abstractmethod
-    def parse(self, name, year=None, serie=False):
+    def search(self, name, year=None, serie=False):
         """Search a movie or a serie by title. Returns a MediaMetadata, or None when nothing was found.
         year: 0 or None when unknown. May raise on a network error."""
         raise NotImplementedError("Must be implemented by Subclasses !")
@@ -66,7 +66,7 @@ class MetadataBase(ABC):
         """Translate the genre names of a source (french or english) into MediaGenre. Unknown names are dropped."""
         genres = []
         for genre in genre_list:
-            genre = s_genre_map.get(genre.strip().lower())
+            genre = GENRES.get(genre.strip().lower())
             if genre is not None and genre not in genres:
                 genres.append(genre)
         return genres

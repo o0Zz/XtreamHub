@@ -31,7 +31,7 @@ previous version goes to `config.yaml.bak`. Nothing is saved when the result is 
 
 ## Rights of a user
 
-Also available by hand in `http_proxy_server.credentials`:
+Also available by hand in `server.credentials`:
 
     - username: "kid"
       password: "a-long-random-password"

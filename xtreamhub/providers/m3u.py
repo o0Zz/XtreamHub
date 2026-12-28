@@ -1,4 +1,5 @@
 import logging
+import urllib.parse
 
 from xtreamcodeserver.stream.httpredirectstream import XTreamCodeHTTPRedirectStream
 from xtreamcodeserver.stream.httpstream import XTreamCodeHTTPStream
@@ -8,7 +9,7 @@ from ..streams.limited import limit_stream
 from ..utils.filenameparser import FileNameParser
 from ..utils.m3u import M3u
 from ..utils.redact import redact_url
-from .base import ProviderBase, ProviderError, metadata_from_name
+from .base import ProviderBase, ProviderError, metadata_from_name, playlist_media_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -43,11 +44,11 @@ class ProviderM3u(ProviderBase):
 
             name_info = FileNameParser(m3u_entry.get_name(), m3u_entry.get_group_title())
             metadata = metadata_from_name(name_info, m3u_entry.get_name(), m3u_entry.get_logo())
-            media_type = MediaType.Serie if name_info.is_serie() else MediaType.Movie
-
-            if m3u_entry.get_tvg_id() is not None or is_rtsp:
-                media_type = MediaType.Live
+            media_type = playlist_media_type(m3u_entry, name_info)
+            if media_type == MediaType.Live:
                 metadata.epg_channel_id = m3u_entry.get_tvg_id()
+            else:
+                metadata.set_extension(FileNameParser.splitext(urllib.parse.urlsplit(url).path)[1])
 
             stream = XTreamCodeHTTPRedirectStream(url) if is_rtsp else XTreamCodeHTTPStream(url)
             media_list.append(MediaBase(limit_stream(stream, self.m_limiter), media_type, metadata))

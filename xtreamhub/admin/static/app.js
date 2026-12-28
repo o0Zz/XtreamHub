@@ -412,7 +412,7 @@ const SETTINGS = {
     { key: "refresh_category", label: "Category of the \"Refresh\" movie", type: "text", placeholder: "Tools", help: "A movie that reloads everything when it is played. Empty: not published" },
   ],
   source: [
-    { key: "movie_parser", label: "Look for posters and synopsis on", type: "select", options: [["", "Nowhere"], ["tmdb", "TMDB"], ["imdb", "IMDb (not in the Docker image)"]], default: "" },
+    { key: "metadata_source", label: "Look for posters and synopsis on", type: "select", options: [["", "Nowhere"], ["tmdb", "TMDB"], ["imdb", "IMDb (not in the Docker image)"]], default: "" },
   ],
   tmdb: [
     { key: "api_key", label: "API key", type: "password", required: true, help: "Free, on themoviedb.org: account, Settings, API" },
@@ -552,7 +552,7 @@ async function thumbnailsPage() {
   const source = buildFields(SETTINGS.source, config.global);
   const tmdb = buildFields(SETTINGS.tmdb, config.tmdb);
   const cache = buildFields(SETTINGS.cache, config.global);
-  const chosen = () => source.get().movie_parser;
+  const chosen = () => source.get().metadata_source;
   const note = el("p", { className: "muted" });
   const tmdbFields = el("fieldset", {}, el("legend", {}, "TMDB options"), tmdb.element);
   const cacheCard = card("Cache", "refresh", null, cache.element);

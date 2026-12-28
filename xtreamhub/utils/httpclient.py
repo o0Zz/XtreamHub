@@ -32,47 +32,48 @@ class HTTPClient:
         if proxies:
             self.m_session.proxies.update(proxies)
 
-    def get_text(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None) -> str:
+    def get_text(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None, log_level: int = logging.INFO) -> str:
         """Download `url` and return its body as text. Raises HTTPError.
 
         limiter: ConnectionLimiter of the provider of the URL, when it limits its connections. The request then
             waits, as long as needed, for the viewers to leave a connection.
         should_abort: optional callable, a True answer stops the wait (HTTPError is raised).
         headers: extra request headers (e.g. an API key in Authorization). Never logged.
+        log_level: of the line that tells how long the request took, lower for a request made for each media.
         """
-        return self.__get(url, limiter, should_abort, timeout_seconds, headers, as_text=True)
+        return self.__get(url, limiter, should_abort, timeout_seconds, headers, log_level, as_text=True)
 
-    def get_bytes(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None) -> bytes:
+    def get_bytes(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None, log_level: int = logging.INFO) -> bytes:
         """Like get_text(), for a binary body (a .torrent file)."""
-        return self.__get(url, limiter, should_abort, timeout_seconds, headers, as_text=False)
+        return self.__get(url, limiter, should_abort, timeout_seconds, headers, log_level, as_text=False)
 
-    def __get(self, url, limiter, should_abort, timeout_seconds, headers, as_text):
+    def __get(self, url, limiter, should_abort, timeout_seconds, headers, log_level, as_text):
         safe_url = redact_url(url)
 
         if limiter is None:
-            return self.__get_body(url, safe_url, timeout_seconds, headers, as_text, waited_seconds=0.0)
+            return self.__get_body(url, safe_url, timeout_seconds, headers, log_level, as_text, waited_seconds=0.0)
 
         wait = Stopwatch()
         try:
             with limiter.background(timeout=None, should_abort=should_abort):
-                return self.__get_body(url, safe_url, timeout_seconds, headers, as_text, waited_seconds=wait.elapsed())
+                return self.__get_body(url, safe_url, timeout_seconds, headers, log_level, as_text, waited_seconds=wait.elapsed())
         except ConnectionBusy:
             raise HTTPError(f"GET {safe_url}: aborted while waiting for a free connection") from None
 
-    def get_json(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None):
-        text = self.get_text(url, limiter, should_abort, timeout_seconds, headers)
+    def get_json(self, url: str, limiter=None, should_abort=None, timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS, headers: dict | None = None, log_level: int = logging.INFO):
+        text = self.get_text(url, limiter, should_abort, timeout_seconds, headers, log_level)
         watch = Stopwatch()
         try:
             result = json.loads(text)
         except ValueError:
             raise HTTPError(f"GET {redact_url(url)}: the answer is not JSON") from None
-        _LOGGER.info(f"GET {redact_url(url)}: JSON parsed in {watch}")
+        _LOGGER.log(log_level, f"GET {redact_url(url)}: JSON parsed in {watch}")
         return result
 
     def close(self) -> None:
         self.m_session.close()
 
-    def __get_body(self, url: str, safe_url: str, timeout_seconds: float, headers: dict | None, as_text: bool, waited_seconds: float):
+    def __get_body(self, url: str, safe_url: str, timeout_seconds: float, headers: dict | None, log_level: int, as_text: bool, waited_seconds: float):
         """One log line per request tells where its time went:
         waited: for a free connection of the provider (viewers first).
         server: until the first byte of the answer (connection + the server preparing its answer).
@@ -97,7 +98,7 @@ class HTTPClient:
                     watch.lap("decode")
 
                 encoding = response.headers.get("Content-Encoding") or "not compressed"
-                _LOGGER.info(f"GET {safe_url}: {len(body)} bytes ({encoding}), waited {waited_seconds:.2f} s for a connection, received in {watch}")
+                _LOGGER.log(log_level, f"GET {safe_url}: {len(body)} bytes ({encoding}), waited {waited_seconds:.2f} s for a connection, received in {watch}")
                 return result
         except requests.exceptions.RequestException as e:
             # The text of these exceptions holds the full URL: only their type is reported

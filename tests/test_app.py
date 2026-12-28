@@ -5,8 +5,9 @@ import time
 
 import pytest
 
-from xtreamhub.app import Application
+from xtreamhub.app import Application, XmltvProviderRefreshed
 from xtreamhub.config import parse_config
+from xtreamhub.epg.model import XMLTV_EPGChannel
 from xtreamcodeserver import XTreamCodeType
 
 PLAYLIST = """#EXTM3U
@@ -33,7 +34,7 @@ def application(tmp_path):
 
     config = parse_config({
         "global": {"cache_db": str(tmp_path / "cache.sqlite")},
-        "http_proxy_server": {"credentials": [{"username": "alice", "password": "secret"}], "bind_addr": "127.0.0.1", "bind_port": 0},
+        "server": {"credentials": [{"username": "alice", "password": "secret"}], "bind_addr": "127.0.0.1", "bind_port": 0},
         "media_providers": [
             {"name": "local", "type": "filesystem", "uri": str(media), "filter_name": {"include": [r".*\.mkv"]}},
             {"name": "playlist", "type": "m3u", "uri": str(playlist)},
@@ -175,3 +176,39 @@ def test_concurrent_refreshes_publish_a_consistent_catalog(application):
     assert names(application, XTreamCodeType.LIVE) == ["FR | TF1 HD"]
     assert names(application, XTreamCodeType.VOD) == ["Big Film 2020", "Local Film 2019.mkv"]
     assert names(application, XTreamCodeType.SERIE) == ["My Serie"]
+
+
+def test_the_guide_is_replaced_and_not_kept_twice(application):
+    class Guide:
+        def __init__(self, name):
+            self.name = name
+            self.channels = None
+
+        def get_name(self):
+            return self.name
+
+        def take_xmltv_channel_list(self):
+            channels, self.channels = self.channels, None
+            return channels
+
+    first, second = Guide("first"), Guide("second")
+    application.m_xmltv_providers = {"first": first, "second": second}
+
+    def publish(guide, *channel_ids):
+        guide.channels = {channel_id: XMLTV_EPGChannel(channel_id) for channel_id in channel_ids}
+        application._on_events([XmltvProviderRefreshed(guide)])
+        return sorted(channel.get_channel_id() for channel in application.m_epg_provider.get_channels())
+
+    assert publish(first, "a", "b") == ["a", "b"]
+    assert publish(second, "c") == ["a", "b", "c"]
+    assert publish(first, "a") == ["a", "c"]  # Non regression: a channel that left the guide stayed published
+    application._on_events([XmltvProviderRefreshed(first)])  # Already taken
+    assert application.m_epg_provider.get_channel("a") is not None
+
+
+def test_nothing_starts_when_the_port_cannot_be_used(application):
+    application.m_server.setup(bind_addr="256.0.0.1", bind_port=1)
+    with pytest.raises(OSError):
+        application.start()
+    assert not application.m_event_loop.is_running()
+    assert not any(provider.is_running() for provider in application.m_media_providers.values())

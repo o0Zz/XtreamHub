@@ -3,6 +3,7 @@ import os
 import pytest
 
 from xtreamhub.metadata.tmdb import MetadataTMDb
+from xtreamhub.utils.httpclient import HTTPClient
 
 
 # Needs a real TMDb key: TMDB_API_KEY=... pytest -m network
@@ -10,7 +11,7 @@ from xtreamhub.metadata.tmdb import MetadataTMDb
 class TestMetadataTMDB:
 
     def setup_class(self):
-        self.tmdb = MetadataTMDb(os.environ["TMDB_API_KEY"], "fr-FR")
+        self.tmdb = MetadataTMDb(HTTPClient(), os.environ["TMDB_API_KEY"], "fr-FR")
 
     def teardown_class(self):
         pass
@@ -39,7 +40,7 @@ class TestMetadataTMDB:
         ] )
 
     def test_metadata_tmdb(self, filename, year, serie, expected_genre, cover_url):
-        media_metadata = self.tmdb.parse(filename, year, serie)
+        media_metadata = self.tmdb.search(filename, year, serie)
         assert media_metadata is not None
         assert expected_genre in media_metadata.genres
         assert cover_url is None or cover_url == media_metadata.cover_url

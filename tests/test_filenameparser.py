@@ -52,3 +52,30 @@ class TestFilenameParser:
         assert ret.episode_title == result["serie_episode_title"],  f"Incorrect serie_episode_title for {result['filename']}"
 
 
+@pytest.mark.parametrize("filename, year", [
+    ("1917 (2019).mkv", 2019),
+    ("2001 A Space Odyssey (1968).mkv", 1968),
+    ("2001.A.Space.Odyssey.1968.1080p.mkv", 1968),
+    ("1917.mkv", 0),
+    ("Movie 2019 1920x1080.mkv", 2019),
+    ("Fargo (2014) - S02E01 - Waiting for 1979.mkv", 2014),
+])
+def test_year(filename, year):
+    assert FileNameParser(filename).year == year
+
+
+@pytest.mark.parametrize("filename, is_serie", [
+    ("Dune Part 2 (2024).mkv", False),
+    ("Dune.Part.2.2024.mkv", False),
+    ("Some.Serie.Part02.mkv", True),
+    ("Some Serie Part 02.mkv", True),
+])
+def test_a_part_is_an_episode_only_with_two_digits(filename, is_serie):
+    assert FileNameParser(filename).is_serie() is is_serie
+
+
+@pytest.mark.parametrize("filename, expected", [
+    ("a.mkv", ("a", ".mkv")), ("a.webm", ("a", ".webm")), ("a.m3u8", ("a", ".m3u8")), ("a.x264-Team", ("a.x264-Team", "")), ("a", ("a", "")),
+])
+def test_splitext(filename, expected):
+    assert FileNameParser.splitext(filename) == expected

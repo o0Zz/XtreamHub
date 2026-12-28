@@ -33,7 +33,7 @@ class ExpiringCredentialsProvider(XTreamCodeCredentialsMemoryProvider):
             self.m_users = {user.username: user for user in users}
             for user in users:
                 self.add_or_update_credentials(XTreamCodeCredentials(user.username, user.password, max_connections=user.max_connections,
-                                                                     desactive_on_expiration=False))
+                                                                     deactivate_on_expiration=False))
             for username in removed:
                 self.remove_credentials(username)
 

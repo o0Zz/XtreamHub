@@ -14,7 +14,7 @@ class FakeHTTPClient:
         self.requests = []
         self.headers = []  # headers of each request, same order as `requests`
 
-    def get_text(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None):
+    def get_text(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None, log_level=None):
         parts = urllib.parse.urlsplit(url)
         query = dict(urllib.parse.parse_qsl(parts.query))
         self.requests.append((parts.path, query, limiter))
@@ -27,10 +27,10 @@ class FakeHTTPClient:
             raise answer
         return answer if isinstance(answer, str) else json.dumps(answer)
 
-    def get_bytes(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None):
+    def get_bytes(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None, log_level=None):
         return self.get_text(url, limiter, should_abort, timeout_seconds, headers).encode("utf-8")
 
-    def get_json(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None):
+    def get_json(self, url, limiter=None, should_abort=None, timeout_seconds=30, headers=None, log_level=None):
         try:
             return json.loads(self.get_text(url, limiter, should_abort, timeout_seconds, headers))
         except ValueError:

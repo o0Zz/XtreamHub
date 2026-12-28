@@ -33,7 +33,7 @@ class PosterResolver:
     def __init__(self):
         self.asked = []
 
-    def resolve(self, media, provider_lookup=None):
+    def resolve(self, media, provider_lookup=None, provider_name=None):
         self.asked.append(media.get_metadata().title)
         return MediaMetadata(cover_url="https://tmdb/found.jpg")
 

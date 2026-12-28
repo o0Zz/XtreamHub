@@ -153,6 +153,9 @@ class LiveMessageStream(IXTreamCodeStream):
     def set_uri(self, uri: str) -> None:
         self.m_uri = uri
 
+    def is_open_harmless(self) -> bool:
+        return False  # It starts the action: a player that only asks the headers must not
+
     def is_available(self) -> bool:
         return shutil.which(self.m_ffmpeg) is not None
 

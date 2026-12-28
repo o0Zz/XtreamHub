@@ -20,6 +20,6 @@ class TestMetadataIMDB:
         ] )
 
     def test_filename_parse(self, filename, year, serie, expected_genre):
-        media_metadata = self.imdb.parse(filename, year, serie)
+        media_metadata = self.imdb.search(filename, year, serie)
         assert media_metadata is not None
         assert expected_genre in media_metadata.genres

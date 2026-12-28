@@ -62,7 +62,10 @@ def test_provider_downloads_with_credentials_and_notifies():
 
     provider.refresh()
 
-    assert list(provider.get_xmltv_channel_list()) == ["tf1.fr"]
+    assert provider.get_channel_count() == 1
+    assert list(provider.take_xmltv_channel_list()) == ["tf1.fr"]
+    assert provider.take_xmltv_channel_list() is None  # Not kept twice in memory
+    assert provider.get_channel_count() == 1
     assert done == [provider]
     assert http_client.requests == [("/xmltv.php", {"username": "bob", "password": "p&ss"}, "the limiter")]
 
@@ -77,7 +80,7 @@ def test_failed_refresh_keeps_previous_epg(answer):
     with pytest.raises(XMLTVProviderError):
         provider.refresh()
 
-    assert list(provider.get_xmltv_channel_list()) == ["tf1.fr"]
+    assert list(provider.take_xmltv_channel_list()) == ["tf1.fr"]
 
 
 # Needs a real provider: XTREAM_URI=... XTREAM_USERNAME=... XTREAM_PASSWORD=... pytest -m network

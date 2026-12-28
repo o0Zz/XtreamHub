@@ -11,7 +11,7 @@ from xtreamcodeserver.entry.entry import XTREAMCODE_ID_MAX_VALUE
 from xtreamcodeserver import (
     XTreamCodeCategory,
     XTreamCodeEPGChannel,
-    XTreamCodeEPGProgram,
+    XTreamCodeEPGProgramme,
     XTreamCodeEpisode,
     XTreamCodeLive,
     XTreamCodeSeason,
@@ -197,7 +197,7 @@ def build_epg_channels(xmltv_channels) -> list[XTreamCodeEPGChannel]:
     for xmltv_channel in xmltv_channels:
         epg_channel = XTreamCodeEPGChannel(xmltv_channel.channel_id, xmltv_channel.display_name, xmltv_channel.icon)
         for programme in xmltv_channel.programmes:
-            epg_channel.add_programme(XTreamCodeEPGProgram(datetime_start=programme.datetime_start, datetime_stop=programme.datetime_stop,
-                                                           title=programme.title, desc=programme.desc))
+            epg_channel.add_programme(XTreamCodeEPGProgramme(datetime_start=programme.datetime_start, datetime_stop=programme.datetime_stop,
+                                                             title=programme.title, desc=programme.desc))
         epg_channels.append(epg_channel)
     return epg_channels

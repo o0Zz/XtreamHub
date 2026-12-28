@@ -2,13 +2,15 @@ import datetime
 import logging
 import threading
 import time
+import urllib.parse
 from abc import abstractmethod
 from dataclasses import dataclass
 
 from ..filters import matches_all
 from ..media import MediaMetadata, MediaType
+from ..utils.filenameparser import VIDEO_EXTENSIONS, FileNameParser
 from ..utils.stopwatch import Stopwatch
-from ..utils.threadstoppable import ThreadStoppable
+from ..utils.threadstoppable import RefreshAborted, ThreadStoppable
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -25,10 +27,6 @@ class RefreshAttempt:
     ok: bool
 
 
-class RefreshAborted(Exception):
-    """stop() was called during a refresh."""
-
-
 def metadata_from_name(name_info, filename: str, cover_url: str | None = None) -> MediaMetadata:
     """Metadata of a media whose title, year and episode are only known from its name (name_info: FileNameParser)."""
     metadata = MediaMetadata(filename=filename, title=name_info.title, cover_url=cover_url, category=name_info.group_name)
@@ -39,6 +37,26 @@ def metadata_from_name(name_info, filename: str, cover_url: str | None = None) -
         metadata.episode = name_info.episode
         metadata.episode_title = name_info.episode_title
     return metadata
+
+
+# Channels are sent in this container too
+_MOVIE_EXTENSIONS = VIDEO_EXTENSIONS - {".ts"}
+
+
+def playlist_media_type(entry, name_info) -> MediaType:
+    """What an entry of a playlist is (entry: M3uEntry, name_info: FileNameParser). A playlist does not tell it: the address
+    says more than the tvg-id, that many playlists leave empty."""
+    url = entry.get_url()
+    path = urllib.parse.urlsplit(url).path.lower()
+    if url.startswith("rtsp://") or "/live/" in path:
+        return MediaType.Live
+
+    is_file = "/movie/" in path or "/series/" in path or FileNameParser.splitext(path)[1] in _MOVIE_EXTENSIONS or entry.get_duration() > 0
+    if not is_file and entry.get_tvg_id():
+        return MediaType.Live
+    if name_info.is_serie():
+        return MediaType.Serie
+    return MediaType.Movie if is_file else MediaType.Live
 
 
 class ProviderBase(ThreadStoppable):
@@ -143,7 +161,7 @@ class ProviderBase(ThreadStoppable):
             if not self._needs_metadata(media):
                 continue
 
-            media.update_metadata(self.m_metadata_resolver.resolve(media, self._lookup_metadata))
+            media.update_metadata(self.m_metadata_resolver.resolve(media, self._lookup_metadata, self.m_name))
 
     @abstractmethod
     def _reload(self) -> list:
@@ -155,5 +173,6 @@ class ProviderBase(ThreadStoppable):
         return True
 
     def _lookup_metadata(self, media):
-        """Ask the source what it knows about one media (MediaMetadata), None when it knows nothing more."""
+        """Ask the source what it knows about one media (MediaMetadata), None when it knows nothing more.
+        Raise ProviderError when it does not answer: it is then asked again later."""
         return None

@@ -45,7 +45,7 @@ xtreamhub/
   groups/            MovieGroup, ChannelGroup (alive check)
   providers/         ProviderBase (base.py) + filesystem, m3u, xtreamcode, c411 (tracker JSON API)
   epg/               model.py, parser.py (XMLTV), provider.py (EPG providers)
-  metadata/          MetadataResolver (cache + sources), tmdb / imdb sources
+  metadata/          MetadataResolver (cache + sources, pauses a source that is down), tmdb (through HTTPClient) / imdb sources
   torrent/           TorrentClientBase (client.py: add, optional get_status) + one class per program (qbittorrent.py),
                      downloader.py (TorrentDownloader: a played c411 media -> its torrent in the client, progress shown)
   utils/             httpclient, connectionlimiter, redact, stopwatch, m3u, filenameparser, cache (SqliteCache),
@@ -62,6 +62,8 @@ assets/              pictures of the README, and refresh.png: players load it fr
 - One thread per media / xmltv provider: download, parse, enrich, swap its own list, then post an event.
   A provider never touches a group or the server.
 - One thread per ChannelGroup with `verify_alive_seconds`: tests streams, posts an event when a channel changes.
+- An xmltv provider gives its channels once (`take_xmltv_channel_list`): only what the server publishes stays in memory.
+- `Application.start()` binds the port first: when it cannot, nothing is started and the process exits with 1.
 - The event loop thread is the only one that calls `group.refresh()` and publishes the catalog and the EPG
   (`Application._on_events`). `refresh()` must never touch the network.
 - HTTP server threads only read what was published.

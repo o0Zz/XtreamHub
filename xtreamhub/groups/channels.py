@@ -52,11 +52,13 @@ class ChannelGroup(GroupBase):
 
     def __init__(self, media_providers, group_name, category_name, verify_alive_seconds, on_changed=None):
         GroupBase.__init__(self, group_name, category_name, media_providers)
-        self.m_verify_alive_seconds = verify_alive_seconds
         self.m_on_changed = on_changed
         self.m_channels = []
         self.m_lock = threading.Lock()
         self.m_thread = _AliveCheckThread(self, verify_alive_seconds) if verify_alive_seconds else None
+
+    def has_alive_check(self) -> bool:
+        return self.m_thread is not None
 
     def add_channel(self, name, filters, order) -> None:
         self.m_channels.append(Channel(name, filters, order))

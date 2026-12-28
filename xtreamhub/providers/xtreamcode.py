@@ -14,7 +14,7 @@ from ..utils.filenameparser import FileNameParser
 from ..utils.httpclient import HTTPError
 from ..utils.m3u import M3u
 from ..utils.stopwatch import Stopwatch
-from .base import ProviderBase, ProviderError, metadata_from_name
+from .base import ProviderBase, ProviderError, metadata_from_name, playlist_media_type
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -96,11 +96,7 @@ class ProviderXTreamCode(ProviderBase):
         if media_id is None:
             return None
 
-        try:
-            media_info = self.__api_get("get_vod_info", vod_id=media_id)
-        except ProviderError as e:
-            _LOGGER.error(f"{self.m_name}: {e}")
-            return None
+        media_info = self.__api_get("get_vod_info", vod_id=media_id)
 
         if not isinstance(media_info, dict) or not isinstance(media_info.get("movie_data"), dict) or "info" not in media_info:
             return None
@@ -170,9 +166,10 @@ class ProviderXTreamCode(ProviderBase):
 
             metadata = metadata_from_name(name_info, m3u_entry.get_name() + extension, m3u_entry.get_logo())
 
-            if name_info.is_serie():
+            media_type = playlist_media_type(m3u_entry, name_info)
+            if media_type == MediaType.Serie:
                 media_list.append(MediaBase(self.__vod_stream(url), MediaType.Serie, metadata))
-            elif extension == "" or m3u_entry.get_tvg_id() or url.startswith("rtsp://"):  # On XTreamCode: live have no extension
+            elif media_type == MediaType.Live:
                 metadata.epg_channel_id = m3u_entry.get_tvg_id()
                 media_list.append(MediaBase(self.__live_stream(url), MediaType.Live, metadata))
             else:

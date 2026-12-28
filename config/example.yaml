@@ -5,7 +5,7 @@ global:
     cache_db: /config/media_metadata.sqlite
     cache_expiration_seconds: 2592000        # 30 days: lifetime of a metadata found online
     cache_miss_expiration_seconds: 86400     # 1 day: a title nothing was found for is searched again after this delay
-    movie_parser: "tmdb"                     # "tmdb", "imdb" or null (no online metadata)
+    metadata_source: "tmdb"                  # "tmdb", "imdb" or null (no online metadata)
     timezone_seconds: +7200
     # A "Refresh" movie in this category: playing it reloads every media provider and shows the progress live.
     # Needs ffmpeg (in the Docker image). Not published when not set.
@@ -55,7 +55,7 @@ http_client:
         http:
         https:
 
-http_proxy_server:
+server:
     credentials: [
       { username: "alice", password: "a-long-random-password", max_connections: 5 },
       # Rights: enable: false refuses the user, expiration_date is the last day, groups limits what is seen (not set: all)
