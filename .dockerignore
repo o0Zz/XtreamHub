@@ -15,3 +15,7 @@
 config
 TODO.txt
 README.md
+CLAUDE.md
+assets
+docs
+apikey_*.txt

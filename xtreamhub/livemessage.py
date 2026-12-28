@@ -160,7 +160,7 @@ class LiveMessageStream(IXTreamCodeStream):
         session = self.m_starter.get()
         session.wait(QUICK_RESULT_SECONDS)
 
-        fd, self.m_text_file = tempfile.mkstemp(prefix="ozxtream-", suffix=".txt")
+        fd, self.m_text_file = tempfile.mkstemp(prefix="xtreamhub-", suffix=".txt")
         os.close(fd)
         self.__write_text(session.text())
 

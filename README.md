@@ -1,210 +1,48 @@
 # XtreamHub
 
-XtreamHub gathers the channels, movies and series of several sources (Xtream Codes providers, m3u playlists, local
-folders, c411 torrents) into one catalog: filtered, ordered, enriched with covers and synopsis, and served through an
-Xtream Codes compatible API. Any IPTV player (TiviMate, IPTV Smarters, ...) sees a single clean provider. It is light
-enough to run on a Raspberry Pi.
+**All your channels, movies and series. One clean catalog. Every screen.**
 
-## Introduction
+Your IPTV provider sends thousands of channels: duplicates, dead streams, categories nobody watches. Your own movies sit
+on a disk, in another app. XtreamHub merges it all, keeps what you want, and serves it to the IPTV player you already use.
 
-This project has been designed to generate custom iptv playlist from various sources in order to stream them on SmartTV, Android TV (SmartersIPTV and so on...), ...
+![Web administration](assets/admin.png)
 
-## Why this tool ?
-Most of IPTV providers provides thousands of channels, some of them are useless, some of them don't works, some of them are duplicated in multiple quality.
-It's a jungle and never easy to browse all of them when you are in front of your TV.
-This tool has been created to solve this issue and automatically handle everything for you.
+## Why XtreamHub
 
-Additionnaly, this tool as been created to aggregate all media from multiple source (Even local media) and stream all of them in the same application
+- **Everything in one place.** Xtream Codes providers, m3u playlists, local folders and torrents become a single provider.
+- **Only what you watch.** Filter by name, category, genre or year. Order by name, rating or year.
+- **The best stream, automatically.** FHD before HD before SD, and a dead stream is replaced by one that works.
+- **A library that looks good.** Covers, synopsis, ratings and cast, from TMDb, AlloCiné or IMDb.
+- **Made to share.** One account per person: allowed groups, expiration date, simultaneous streams.
+- **Simple to run.** See who is watching, manage users and sources from a web page. One readable YAML file behind it.
+- **Light.** About 140 MB of memory for 9,000 media on a Raspberry Pi 5. No database server, no transcoding of your streams.
 
-Some application already do similar things but are very hudge and need cpu/ram. This one is a light version, easily runnable in a container and using small amount of CPU/RAM.
+Works with players that speak Xtream Codes, such as TiviMate or IPTV Smarters, on TV, phone or computer.
 
-This tool will allow you to filter-out unwanted channels, re-order them, choose the best quality and switch to the next stream if it's not working.
-It can retry stream in case the stream unexpectively stop sending data.
-
-# Features
- - Select best channel stream (Test is avlive, check for quality, etc...)
- - Re-order channels
- - Filter-out unused channels
- - Filter movies by genre, name, rate, etc ... (Using imdb, allocine)
- - Re-order movie by genre, name, rate, etc (Using imdb, allocine)
- - SOCKS proxy supported
- - Profixy URLs (In order to be able to use VPN)
- - Transcode stream to webm on the fly (Usefull for chromecast for example)
- - Parse local folder for movies, series
- - Support m3u, Xstream-code, local filesystem
- - Support allocine and IMDB provider (For extracting media information)
- 
-# Configuration
-
-Start from [config/example.yaml](config/example.yaml): it lists every section with comments.
-Your own files in `config/` are ignored by git, they hold credentials.
-
-A wrong or missing key is reported at startup with its location, for example
-`groups[2].order.by: unknown value 'size' (expected one of: name, rate, year)`.
-
-## Provider connections (max_connection_count)
-
-Most IPTV providers allow one connection at a time. Set `max_connection_count` on a media provider to the
-number yours allows (if unsure: 1).
-
- - A viewer is never refused: playback always goes through.
- - Background work (catalog refresh, EPG download, stream alive checks) only uses the connections the viewers
-   leave, and waits 30 seconds after the last viewer left (a HLS player reconnects every few seconds).
- - While somebody is watching, alive checks are postponed: a stream is never declared dead because the
-   connection was busy.
-
-## Refresh
-
- - A provider with `refresh_period_seconds` is reloaded at that period.
- - A folder (`type: filesystem`) is reloaded as soon as a file is added, removed or renamed. Some changes are
-   never reported by the system (network share, change made from another machine): the folder is also listed
-   every `refresh_period_seconds` (600 when not set) and reloaded when the listing changed.
- - A player can ask for a reload of every media provider now, with the credentials of the server:
-   `GET /player_api.php?username=<user>&password=<password>&action=refresh`
-   The answer comes at once (`{"refresh": "requested", "media_providers": [...]}`), the providers reload in
-   the background and the lists are published when they are done. This action is not part of the XTreamCode
-   API: a standard player does not call it.
- - From any player: with `global.refresh_category` set, a "Refresh" movie is published in that category.
-   Playing it reloads every media provider and shows the progress live (each provider: in progress, done
-   with its media count, or failed), then "Refresh completed" for 20 seconds before the video ends. Players
-   that open it while a refresh is running follow the same refresh. The video (MP4, so web players show it too) is generated by ffmpeg
-   (installed in the Docker image; elsewhere it must be on the PATH, or set `global.ffmpeg`).
-
-## c411 torrents and torrent client
-
- - A `type: c411` provider lists torrents of the c411 tracker (title, poster, synopsis given by the site), one
-   request per page at each refresh (`pages`, 1 when not set, 100 torrents each). A movie or an episode there in several
-   releases is listed once, the first of the listing (most seeded) is kept. It needs an API key (https://c411.org/user/integrations, scope "Torznab/RSS").
- - With `download: true` and a `torrent` section, playing one of its movies sends the torrent to the torrent
-   client and the video shows the progress ("Downloading 42%", speed, time left), then "Download finished", or
-   "Download failed" with the reason. Closing the player does not stop the download, playing the movie again shows
-   where it is. Each one is a real download: it counts on your c411 ratio.
- - A torrent that was sent and is not in the client anymore is a finished one ("Already downloaded"): it is not
-   downloaded again. This is remembered until XtreamHub restarts.
- - `torrent.type` is the program: `qbittorrent` is the only one today. The class of another one goes in
-   `xtreamhub/torrent/` (`add()`, and optionally `get_status()` for the progress).
- - The files go to the default save path of the torrent client. When a filesystem provider watches that folder, the movie
-   appears in its group once downloaded.
-
-## Metadata cache
-
-Covers, synopsis, rates and genres are searched once per (type, title, year) and kept
-`cache_expiration_seconds` (30 days). A title for which no cover was found is searched again after
-`cache_miss_expiration_seconds` (1 day).
-
-## Security settings (http_proxy_server)
-
-The server is meant to be reachable from the internet, so a few protections are built in and tunable
-under `http_proxy_server`:
+## Start in two minutes
 
 ```
-http_proxy_server:
-    credentials: [
-      { username: "alice", password: "a-long-random-password", max_connections: 5 },
-    ]
-    bind_addr: "0.0.0.0"
-    bind_port: 8081
-    allow_all_origin: True
-    max_concurrent_connections: 200   # Hard cap on simultaneous client connections (0 = unlimited)
-    request_timeout_seconds: 30       # Socket timeout while reading a request (slowloris protection)
-    max_auth_failures: 10             # Failed logins allowed per client IP ...
-    auth_lockout_seconds: 300         # ... within this window, before the IP is locked out for the same duration
-    trusted_proxies: ["172.22.0.0/16"] # Reverse proxies allowed to set X-Forwarded-For (see below)
+mkdir xtreamhub
+curl -o xtreamhub/config.yaml https://raw.githubusercontent.com/o0Zz/XtreamHub/main/config/example.yaml
 ```
 
- - `max_connections` (per account): maximum number of concurrent streams. A stream request above the limit
-   gets `429 Too Many Requests`. Default 5 (a player usually opens a probe + a playback connection,
-   HLS players may prefetch several segments). `0` = unlimited.
- - `/proxy/<user>/<pass>/<token>/<segment>` URLs found in HLS playlists use an opaque token generated by the
-   server. The upstream URL (and your provider credentials) is never sent to the client and the server will only
-   fetch URLs it registered itself.
- - Use long random passwords: the Xtream Codes protocol sends them in clear in every URL. Put a TLS reverse
-   proxy (Caddy, nginx, traefik) in front and set `external_url` to the `https://` address.
- - Behind a reverse proxy, set `trusted_proxies` to the proxy's IP or subnet (for docker, the subnet of the
-   network shared with the proxy). The lockout then applies to the real client IP found in `X-Forwarded-For`.
-   Without it, every internet client shares the proxy's IP and a single attacker locks everybody out.
-   The header is only honoured when the TCP peer is in `trusted_proxies`, so clients cannot forge it.
+Put your sources and a password for your player in `xtreamhub/config.yaml`, then:
 
-## Channels vs movies
+```
+docker run -d --name xtreamhub --restart unless-stopped --user "$(id -u):$(id -g)" \
+  -v "$PWD/xtreamhub:/config" -v /path/to/movies:/media:ro \
+  -p 8081:8081 -p 8082:8082 ghcr.io/o0zz/xtreamhub:1
+```
 
-A channels might contains more than 1 stream, xtreamhub will select the best one according to the "order" provided
-A movies contains only 1 stream and movies metadata will be automatically retrieve from imdb/allocine etc...
+- **Your player:** Xtream Codes login, server `http://<address>:8081`, with the username and password of the file.
+- **Web administration:** `http://<address>:8082`, `admin` / `admin`. Change this password first, and keep this port off the internet.
 
-# Web administration
+## Go further
 
-A web page to manage XtreamHub without editing `config.yaml`: who is watching (with a button to disconnect), users of
-the players and their rights, providers, groups, thumbnails and timezone. It is off until you add an `admin` section:
+- [Configuration](docs/configuration.md): sources, filters, channels, covers, torrents
+- [Web administration](docs/administration.md): users and their rights
+- [Deployment](docs/deployment.md): Docker Compose, HTTPS, security, running without Docker
 
-    docker run -it --rm ghcr.io/o0zz/xtreamhub:1 python -m xtreamhub -hash-password
+XtreamHub comes without any channel or movie: bring your own sources, and only those you have the right to use.
 
-    admin:
-        bind_port: 8082
-        # trusted_proxies: ["172.22.0.0/16"]   # subnet of the reverse proxy, as in http_proxy_server
-        users:
-          - username: "admin"
-            password_hash: "scrypt$..."        # printed by the command above
-
-Publish the port (`-p 8082:8082`) and open it. **Keep it private**: local network, VPN or a reverse proxy that filters
-the addresses. It is not served on the port of the players.
-
- - `config.yaml` stays the only place where the configuration is: it can still be edited by hand. The page keeps your
-   comments (the indentation is normalized), leaves the previous version in `config.yaml.bak` and refuses to save when
-   the file was changed meanwhile or when the result is not valid. The folder must be writable.
- - Changes on users are applied at once. The others wait for "Restart now", which cuts the streams for a few seconds.
- - Passwords and API keys are never shown, only replaced.
- - Disconnecting a stream also refuses this user on this address for one minute, else the player reconnects at once.
-   To keep someone out, disable the user.
- - "My account" changes the login and the password of the administrator. Forgotten: replace `password_hash` by hand.
- - Ports, logger and cache path are only edited by hand.
-
-Rights of a user, also available by hand in `http_proxy_server.credentials`:
-
-    - username: "kid"
-      password: "a-long-random-password"
-      max_connections: 1
-      enable: true                    # false: refused
-      expiration_date: 2027-06-30     # last day, in global.timezone_seconds
-      groups: [ "local_movies" ]      # only these groups, not set: all of them
-
-# Start with python3
-
-    uv sync
-    uv run python -m xtreamhub -config config/myconfig.yaml
-
-# Tests
-
-    uv run pytest                   # no network needed
-    uv run pytest -m network        # live tests: TMDB_API_KEY, XTREAM_URI, XTREAM_USERNAME, XTREAM_PASSWORD
-    uv run ruff check xtreamhub tests
-
-# Debugging
-
-When you will create your own configuration file you will probably meet few issues with regex and you might want to debug what is really applied.
-Typically, use below command line to see the output of your configuration:
-
-    uv run python -m xtreamhub -config config/myconfig.yaml -dump
-
-It loads every provider once and logs what each group would publish. For a channel, every candidate stream is
-listed in order and the selected one is marked with `*`.
-
-# Docker
-## Published image
-`ghcr.io/o0zz/xtreamhub`, for amd64 and arm64 (Raspberry Pi with a 64-bit OS), built by `.github/workflows/docker.yml`:
-
- - `latest`, `1`, `1.2`, `1.2.3`: releases. Publish one with `git tag v1.2.3 && git push origin v1.2.3`
- - `main`: last commit of the main branch
-
-## Build
-Clone with the library submodule first: `git clone --recursive https://github.com/o0Zz/XtreamHub.git`
-
-    docker build . -t xtreamhub:latest
-
-## Run
-    docker run -d --name=xtreamhub --restart unless-stopped --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges -v /home/pi/xtreamhub:/config -p 8081:8081 --log-driver json-file --log-opt max-size=100m --log-opt max-file=3 xtreamhub:latest
-
-The image runs as root unless `--user` (`user:` in compose) says otherwise; `PUID` / `PGID` are not read. Use the user that owns
-the `/config` folder and every file in it (`sudo chown -R 1000:1000 /home/pi/xtreamhub`): XtreamHub writes its configuration and its cache there.
-Mount the folders of a `filesystem` provider read only (`-v /home/pi/movies:/media:ro`): they are never written.
-
-## Debug
-    docker run -it -v /home/pi/xtreamhub:/config --entrypoint /bin/bash xtreamhub:latest
+[MIT License](LICENSE)

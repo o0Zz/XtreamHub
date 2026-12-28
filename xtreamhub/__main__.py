@@ -28,7 +28,7 @@ def print_password_hash() -> int:
 
 def main() -> int:
     arg_parser = argparse.ArgumentParser(prog="xtreamhub",
-                                         description='iptv proxy and media provider (Organize, Aggregate, Transcode and Serve it over XTreamCode API)')
+                                         description='IPTV hub: aggregates, organizes and serves media over the Xtream Codes API')
     arg_parser.add_argument('-config', help='YAML config file')
     arg_parser.add_argument('-dump', help='Dump media list found', action='store_true')
     arg_parser.add_argument('-hash-password', help='Ask a password and print the password_hash of an admin user', action='store_true')

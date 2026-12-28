@@ -54,6 +54,8 @@ xtreamhub/
 tests/               unit tests, fakes.py holds the shared test doubles
 xtreamcodeserver/    git submodule: the HTTP server library, own repository and tests
 config/example.yaml  the only tracked configuration, config/*.yaml is git-ignored
+docs/                configuration.md, administration.md, deployment.md: the reference documentation
+assets/              pictures of the README, and refresh.png: players load it from the main branch, do not move it
 ```
 
 ## Threading model (read before touching app.py, group/ or a provider)
@@ -96,6 +98,7 @@ config/example.yaml  the only tracked configuration, config/*.yaml is git-ignore
   `player_api.php` answers it in `server_info.version`. Release: tag the submodule (`git tag 1.2.0`). Docker
   build: the `XTREAMCODESERVER_VERSION` build argument, else `.git/modules/xtreamcodeserver` (local folder only),
   else `0.0.0` (a build from a git URL has no `.git`).
+- README.md is a short presentation for new users. Details go in `docs/`, updated with every change of behaviour or option.
 - `config.yaml` is the only source of truth, no database. The administration writes it with `ruamel.yaml` (comments kept),
   everything else reads it with PyYAML. A new option goes in `config.py`, then in `admin/configfile.py` (allowed keys)
   and in `FIELDS` of `admin/static/app.js`.
