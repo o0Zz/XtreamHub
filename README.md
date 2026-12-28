@@ -166,17 +166,6 @@ Rights of a user, also available by hand in `http_proxy_server.credentials`:
       expiration_date: 2027-06-30     # last day, in global.timezone_seconds
       groups: [ "local_movies" ]      # only these groups, not set: all of them
 
-# Migrating from ozxtreamcodeserver
-
-XtreamHub is the new name of ozxtreamcodeserver. In an existing configuration:
-- logging handler: `ozxtreamcodeserver.ozRotatingFileHandler` becomes `xtreamhub.RotatingFileHandler`
-- logger names: `ozxtreamcodeserver` becomes `xtreamhub`
-- the `qbittorrent` section becomes `torrent` with `type: "qbittorrent"` (the old name is still read), without `save_path` and
-  `category` (ignored when present): the defaults of qBittorrent apply
-- module and image: `python -m xtreamhub`, `docker build . -t xtreamhub:latest`
-
-The metadata cache (`cache_db`) can be kept as is.
-
 # Start with python3
 
     uv sync
@@ -211,7 +200,11 @@ Clone with the library submodule first: `git clone --recursive https://github.co
     docker build . -t xtreamhub:latest
 
 ## Run
-    docker run -d --name=xtreamhub --restart unless-stopped -v /home/pi/xtreamhub:/config -p 8081:8081 --log-driver json-file --log-opt max-size=100m --log-opt max-file=3 xtreamhub:latest
+    docker run -d --name=xtreamhub --restart unless-stopped --user 1000:1000 --cap-drop ALL --security-opt no-new-privileges -v /home/pi/xtreamhub:/config -p 8081:8081 --log-driver json-file --log-opt max-size=100m --log-opt max-file=3 xtreamhub:latest
+
+The image runs as root unless `--user` (`user:` in compose) says otherwise; `PUID` / `PGID` are not read. Use the user that owns
+the `/config` folder and every file in it (`sudo chown -R 1000:1000 /home/pi/xtreamhub`): XtreamHub writes its configuration and its cache there.
+Mount the folders of a `filesystem` provider read only (`-v /home/pi/movies:/media:ro`): they are never written.
 
 ## Debug
     docker run -it -v /home/pi/xtreamhub:/config --entrypoint /bin/bash xtreamhub:latest
