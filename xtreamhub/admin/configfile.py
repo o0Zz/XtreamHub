@@ -9,7 +9,7 @@ import threading
 
 import yaml
 from ruamel.yaml import YAML
-from ruamel.yaml.comments import CommentedMap, CommentedSeq
+from ruamel.yaml.comments import CommentedSeq
 from ruamel.yaml.error import YAMLError
 from ruamel.yaml.scalarstring import DoubleQuotedScalarString
 
@@ -40,10 +40,6 @@ SETTINGS = {
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
     "torrent": frozenset(["type", "uri", "username", "password", "max_downloads", "max_downloads_hours"]),
 }
-
-
-# Sections of older files that are edited under the name they have
-_FORMER_NAMES = {"server": "http_proxy_server"}
 
 
 class ConfigConflict(Exception):
@@ -113,7 +109,7 @@ def _check_keys(changes, allowed, path: str) -> None:
 def _items_of(data: dict, section: str) -> list:
     path, _key, _allowed = LISTS[section]
     for name in path[:-1]:
-        data = data[name] if data.get(name) is not None else data[_FORMER_NAMES[name]]
+        data = data[name]
     if data.get(path[-1]) is None:
         data[path[-1]] = []
     items = data[path[-1]]
@@ -163,32 +159,7 @@ def _delete_item(data: dict, section: str, name: str) -> None:
     items.remove(target)
 
 
-def _rename_key(data: dict, former: str, name: str) -> bool:
-    """`former` becomes `name`, at the same place, with its comments. False when there is nothing to rename."""
-    if data.get(former) is None or data.get(name) is not None:
-        return False
-    data.pop(name, None)
-    if isinstance(data, CommentedMap):
-        data.insert(list(data).index(former), name, data[former])
-        if former in data.ca.items:
-            data.ca.items[name] = data.ca.items.pop(former)
-    else:
-        data[name] = data[former]
-    del data[former]
-    return True
-
-
-def _rename_former_settings(data: dict) -> None:
-    _rename_key(data["global"], "movie_parser", "metadata_source")
-    if _rename_key(data, "qbittorrent", "torrent"):
-        if isinstance(data["torrent"], CommentedMap):
-            data["torrent"].insert(0, "type", _to_yaml("qbittorrent"))
-        else:
-            data["torrent"]["type"] = "qbittorrent"
-
-
 def _save_settings(data: dict, settings: dict) -> None:
-    _rename_former_settings(data)
     for name, changes in settings.items():
         if changes is None:
             if data.get(name) is not None:
@@ -222,7 +193,6 @@ class ConfigFile:
         """What the administration can edit, without the secrets. `version` is to be given back when saving."""
         text, version = self.__read()
         data = yaml.safe_load(text)
-        _rename_former_settings(data)
         answer = {"version": version}
         for section, (_path, _key, allowed) in LISTS.items():
             answer[section] = [{key: _to_json(key, value) for key, value in item.items() if key in allowed} for item in _items_of(data, section)]

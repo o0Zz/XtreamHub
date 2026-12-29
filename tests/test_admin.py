@@ -167,22 +167,6 @@ def test_settings(path):
     assert file.save_settings(file.read()["version"], {"torrent": None}).torrent is None
 
 
-def test_the_qbittorrent_section_of_older_files_becomes_torrent(path):
-    with open(path, "a", encoding="utf-8") as stream:
-        stream.write('\n# My client\nqbittorrent:\n  uri: "http://192.0.2.1:8080"  # the NAS\n  password: "secret"\n\n# The end\nother: 1\n')
-    file = ConfigFile(path)
-    settings = file.read()["torrent"]
-    assert settings == {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "password": "********"}
-
-    config = file.save_settings(file.read()["version"], {"torrent": {**settings, "username": "me"}})
-
-    assert (config.torrent.type, config.torrent.username, config.torrent.password) == ("qbittorrent", "me", "secret")
-    text = read(path)
-    assert "\nqbittorrent:" not in text
-    assert '# My client\ntorrent:\n  type: "qbittorrent"\n  uri: "http://192.0.2.1:8080"  # the NAS\n' in text
-    assert "# The end\n" in text
-
-
 # The server
 
 class Client:
@@ -402,23 +386,3 @@ def test_weak_password_is_reported_until_it_is_changed(path):
 
 def test_a_save_without_a_version_is_refused(client):
     assert client.post("/api/config/settings", {"settings": {"global": {"timezone_seconds": 0}}})[0] == 409
-
-
-def test_a_file_with_the_former_names_can_be_edited(path):
-    with open(path, encoding="utf-8") as stream:
-        text = stream.read()
-    text = text.replace("\nserver:", "\nhttp_proxy_server:").replace("\nglobal:\n", '\ntmdb: { api_key: "k" }\nglobal:\n    movie_parser: "tmdb"  # my choice\n')
-    with open(path, "w", encoding="utf-8") as stream:
-        stream.write(text)
-    file = ConfigFile(path)
-
-    state = file.read()
-    assert (state["users"][0]["username"], state["global"]["metadata_source"]) == ("alice", "tmdb")
-    config = file.save_item(state["version"], "users", "alice", {"max_connections": 7})
-    assert config.server.credentials[0].max_connections == 7
-
-    config = file.save_settings(file.read()["version"], {"global": {"metadata_source": None}})
-    assert config.global_.metadata_source is None
-    with open(path, encoding="utf-8") as stream:
-        text = stream.read()
-    assert "movie_parser" not in text and "# my choice" in text and "\nhttp_proxy_server:" in text

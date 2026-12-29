@@ -186,14 +186,6 @@ def test_c411_download_needs_a_torrent_client():
     assert config.torrent.password == "1234"  # An all-digit password read as a number
     assert parse_config(MINIMAL).torrent is None
 
-    # Name of the section before it had a type
-    data["qbittorrent"] = {key: value for key, value in data["torrent"].items() if key != "type"}
-    with pytest.raises(ConfigError, match="qbittorrent: replaced by torrent"):
-        parse_config(data)
-    del data["torrent"]
-    assert parse_config(data).torrent == config.torrent
-
-    del data["qbittorrent"]
     data["torrent"] = {"type": "other", "uri": "http://nas:8080"}
     with pytest.raises(ConfigError, match=r"torrent\.type: unknown value 'other'"):
         parse_config(data)
@@ -225,16 +217,18 @@ def test_values_that_broke_the_application_later(path, value, message):
         parse_config(broken(path, value))
 
 
-def test_former_names_still_work():
-    data = copy.deepcopy(broken(["global", "metadata_source"], None))
-    del data["global"]["metadata_source"]
-    data["global"]["movie_parser"] = "imdb"
-    data["http_proxy_server"] = data.pop("server")
-    config = parse_config(data)
-    assert (config.global_.metadata_source, config.server.credentials[0].username) == ("imdb", "alice")
-
-    data["server"] = data["http_proxy_server"]
-    with pytest.raises(ConfigError, match="http_proxy_server: replaced by server, remove it"):
+@pytest.mark.parametrize("path, message", [
+    (("http_proxy_server",), "http_proxy_server: not used anymore, replace it by server"),
+    (("qbittorrent",), "qbittorrent: not used anymore, replace it by torrent"),
+    (("global", "movie_parser"), r"global\.movie_parser: not used anymore, replace it by metadata_source"),
+])
+def test_a_former_name_is_refused_with_the_new_one(path, message):
+    data = copy.deepcopy(MINIMAL)
+    section = data["global"] if len(path) == 2 else data
+    section[path[-1]] = {"uri": "http://nas:8080"} if len(path) == 1 else "imdb"
+    if path[-1] == "http_proxy_server":
+        del data["server"]  # The new name is told, not that it is missing
+    with pytest.raises(ConfigError, match=message):
         parse_config(data)
 
 

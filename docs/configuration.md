@@ -80,8 +80,3 @@ To see what the filters keep, load everything once and log the result (`*` marks
 - A torrent that was sent, is not in the client anymore and has no file in the library counts as finished. This is remembered until
   XtreamHub restarts.
 - `torrent.type` is `qbittorrent`, the only client today.
-
-## Older files
-
-These former names still work: `global.movie_parser` (now `metadata_source`), `http_proxy_server` (now `server`) and `qbittorrent` (now
-`torrent` with a `type`).

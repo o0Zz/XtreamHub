@@ -49,7 +49,7 @@ Code
   environment variables and carry `@pytest.mark.network`.
 - Time a step for a log with `utils/stopwatch.Stopwatch` (`f"... in {watch}"`), never with manual `time.monotonic()` subtractions.
 - A new option goes in `config.py`, then `admin/configfile.py` (allowed keys) and `FIELDS` or `SETTINGS` of `admin/static/app.js`. A renamed
-  one keeps its former name working (`_Section.current_name`).
+  one is refused with an error that tells the new name (`_Section.refuse_former_name`), no compatibility code.
 - The administration never answers a secret (`SECRET` stands for it), and its page sets text only, never HTML.
 - Do not move: `filters.py` and `RotatingFileHandler` (configuration files name them), `assets/refresh.png` (players load it
   from the main branch).

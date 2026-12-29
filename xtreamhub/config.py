@@ -222,13 +222,10 @@ class _Section:
     def has(self, key):
         return self.data.get(key) is not None
 
-    def current_name(self, key, former_key) -> str:
-        """The one of the two the file uses: files written before a key was renamed still work."""
-        if not self.has(former_key):
-            return key
-        if self.has(key):
-            raise ConfigError(f"{self._path(former_key)}: replaced by {self._path(key)}, remove it")
-        return former_key
+    def refuse_former_name(self, former_key, current: str) -> None:
+        """A key that was renamed is an error that tells the new name, never a setting silently ignored."""
+        if self.has(former_key):
+            raise ConfigError(f"{self._path(former_key)}: not used anymore, replace it by {current}")
 
     def get(self, key, expected_type, default=_MISSING, choices=None):
         value = self.data.get(key)
@@ -503,8 +500,7 @@ def _unique(items, path):
 
 
 def _parse_torrent(root) -> TorrentConfig | None:
-    name = root.current_name("torrent", "qbittorrent")
-    section = root.section(name, default=None)
+    section = root.section("torrent", default=None)
     if section is None:
         return None
     # YAML reads an all-digit password as a number: accept it
@@ -516,7 +512,7 @@ def _parse_torrent(root) -> TorrentConfig | None:
     if max_downloads_hours < 1:
         raise ConfigError(f"{section.path}.max_downloads_hours: expected 1 or more, got {max_downloads_hours}")
     return TorrentConfig(
-        type="qbittorrent" if name == "qbittorrent" else section.get("type", str, choices=TORRENT_TYPES),
+        type=section.get("type", str, choices=TORRENT_TYPES),
         uri=section.get("uri", str),
         username=section.get("username", str, default=None),
         password=None if password is None else str(password),
@@ -527,13 +523,16 @@ def _parse_torrent(root) -> TorrentConfig | None:
 
 def parse_config(data) -> AppConfig:
     root = _Section(data, "")
+    root.refuse_former_name("http_proxy_server", "server")
+    root.refuse_former_name("qbittorrent", 'torrent, with type: "qbittorrent"')
 
     global_section = root.section("global")
+    global_section.refuse_former_name("movie_parser", "metadata_source")
     global_config = GlobalConfig(
         cache_db=global_section.get("cache_db", str),
         cache_expiration_seconds=global_section.get("cache_expiration_seconds", int, default=DEFAULT_CACHE_EXPIRATION_SECONDS),
         cache_miss_expiration_seconds=global_section.get("cache_miss_expiration_seconds", int, default=DEFAULT_CACHE_MISS_EXPIRATION_SECONDS),
-        metadata_source=global_section.get(global_section.current_name("metadata_source", "movie_parser"), str, default=None, choices=METADATA_SOURCES),
+        metadata_source=global_section.get("metadata_source", str, default=None, choices=METADATA_SOURCES),
         timezone_seconds=global_section.get("timezone_seconds", int, default=0),
         refresh_category=global_section.get("refresh_category", str, default=None),
         ffmpeg=global_section.get("ffmpeg", str, default="ffmpeg"),
@@ -571,7 +570,7 @@ def parse_config(data) -> AppConfig:
 
     return AppConfig(
         global_=global_config,
-        server=_parse_server(root.section(root.current_name("server", "http_proxy_server")), {group.name for group in groups}),
+        server=_parse_server(root.section("server"), {group.name for group in groups}),
         http_client=http_client,
         media_providers=media_providers,
         groups=groups,
