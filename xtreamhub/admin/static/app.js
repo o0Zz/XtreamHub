@@ -549,6 +549,13 @@ const settingsForm = (cards, settings) => [form(el("div", { className: "fields" 
   await showPage();
 })];
 
+function clearCache() {
+  confirmDialog("Clear the cache", "Forget the posters, synopses and ages that were found, and search them all again? It can take several minutes. The media stay available meanwhile.", "Clear", async () => {
+    await api("/api/cache/clear", {});
+    toast("Cache cleared, refresh started");
+  });
+}
+
 async function thumbnailsPage() {
   config = await api("/api/config");
   const source = buildFields(SETTINGS.source, config.global);
@@ -557,7 +564,7 @@ async function thumbnailsPage() {
   const chosen = () => source.get().metadata_source;
   const note = el("p", { className: "muted" });
   const tmdbFields = el("fieldset", {}, el("legend", {}, "TMDB options"), tmdb.element);
-  const cacheCard = card("Cache", "refresh", null, cache.element);
+  const cacheCard = card("Cache", "refresh", button("Clear the cache", "refresh", clearCache), cache.element);
   const update = () => {
     tmdbFields.hidden = tmdbFields.disabled = chosen() !== "tmdb";
     cacheCard.hidden = chosen() === null;

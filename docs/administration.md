@@ -23,6 +23,8 @@ The hash is printed by:
   else the player reconnects at once. To keep someone out, disable the user.
 - Users, providers, groups, covers, torrent client and timezone.
 - Changes on users are applied at once. The others wait for "Restart now", which cuts the streams for a few seconds.
+- Thumbnails, "Clear the cache": forgets the posters, synopses and ages that were found and searches them all again, which can take
+  several minutes. The media stay available meanwhile. A refresh alone uses what is in the cache.
 - Passwords and API keys are never shown, only replaced.
 - Ports, logger and cache path are only edited by hand. Lost password: replace `password_hash` by hand.
 

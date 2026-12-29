@@ -42,6 +42,10 @@ class SqliteCache:
         with self.m_lock:
             self.m_connection.execute("REPLACE INTO cache (key, timestamp, value) VALUES (?, ?, ?)", (key, int(self.m_clock()), text))
 
+    def clear(self) -> None:
+        with self.m_lock:
+            self.m_connection.execute("DELETE FROM cache")
+
     def close(self) -> None:
         with self.m_lock:
             self.m_connection.close()

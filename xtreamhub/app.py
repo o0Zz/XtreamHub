@@ -198,6 +198,12 @@ class Application:
         for provider in self.m_media_providers.values():
             provider.force_refresh()
 
+    def clear_cache(self) -> None:
+        """Forget the metadata that were found and search them all again. The published media stay until then. Any thread."""
+        _LOGGER.info("Metadata cache cleared")
+        self.m_cache.clear()
+        self.force_refresh()
+
     def __on_refresh_action(self, query: dict) -> dict:
         """player_api.php?action=refresh: runs on an HTTP thread, the providers reload on their own thread."""
         _LOGGER.info("Refresh requested from a player")

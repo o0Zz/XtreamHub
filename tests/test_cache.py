@@ -28,6 +28,17 @@ def test_value_is_kept_and_replaced(tmp_path):
     cache.close()
 
 
+def test_clear_forgets_everything_and_the_cache_still_works(tmp_path):
+    cache = SqliteCache(str(tmp_path / "cache.sqlite"), 60)
+    cache["a"] = 1
+    cache.clear()
+    with pytest.raises(KeyError):
+        cache["a"]
+    cache["a"] = 2
+    assert cache["a"] == 2
+    cache.close()
+
+
 def test_value_expires_after_its_last_write(tmp_path):
     clock = Clock()
     cache = SqliteCache(str(tmp_path / "cache.sqlite"), 60, clock)

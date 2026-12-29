@@ -313,6 +313,22 @@ def test_refresh(admin, client, monkeypatch):
     assert sorted(calls) == ["iptv", "video", "video"]
 
 
+def test_clear_the_cache_searches_everything_again(admin, client, monkeypatch):
+    application = admin.application
+    application.m_cache["movie|dune|2021"] = {"found": True}
+    cached_when_refreshed = []
+    for provider in application.m_media_providers.values():
+        def force_refresh():
+            try:
+                cached_when_refreshed.append(application.m_cache["movie|dune|2021"])
+            except KeyError:
+                cached_when_refreshed.append(None)
+        monkeypatch.setattr(provider, "force_refresh", force_refresh)
+
+    assert client.post("/api/cache/clear", {})[0] == 200
+    assert cached_when_refreshed == [None] * len(application.m_media_providers)  # Cleared first, then every provider
+
+
 def test_idle_status_reads_the_file_once(admin, client, monkeypatch):
     loads = []
     load = admin.m_file.load

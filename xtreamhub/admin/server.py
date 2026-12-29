@@ -67,6 +67,7 @@ class AdminServer:
             ("POST", "/api/config/settings"): self.__save_settings,
             ("POST", "/api/streams/disconnect"): self.__disconnect,
             ("POST", "/api/providers/refresh"): self.__refresh,
+            ("POST", "/api/cache/clear"): self.__clear_cache,
             ("POST", "/api/restart"): self.__restart,
         }
 
@@ -223,6 +224,10 @@ class AdminServer:
             self.m_application.force_refresh()
         elif not self.m_application.refresh_provider(name):
             raise ApiError(HTTPStatus.NOT_FOUND, "Unknown provider")
+        return {}
+
+    def __clear_cache(self, user, body) -> dict:
+        self.m_application.clear_cache()
         return {}
 
     def __restart(self, user, body) -> dict:
