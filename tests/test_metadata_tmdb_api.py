@@ -16,9 +16,9 @@ DUNE_2021 = {"id": 42, "title": "Dune", "release_date": "2021-09-15", "poster_pa
 FARGO = {"id": 7, "name": "Fargo", "first_air_date": "2014-04-15", "poster_path": None, "vote_average": 8.3, "genre_ids": [80, 10765, 878]}
 
 
-def make_source(age_countries=(), **routes):
+def make_source(**routes):
     http_client = FakeHTTPClient({(f"/3/{path.replace('__', '/')}", None): answer for path, answer in routes.items()})
-    return MetadataTMDb(http_client, "the-key", "fr-FR", age_countries=age_countries), http_client
+    return MetadataTMDb(http_client, "the-key", "fr-FR"), http_client
 
 
 def test_movie_of_the_right_year_with_two_small_requests():
@@ -32,7 +32,7 @@ def test_movie_of_the_right_year_with_two_small_requests():
     assert metadata.genres == [MediaGenre.scifi, MediaGenre.adventure]
     assert [(path, query) for path, query, _limiter in http_client.requests] == [
         ("/3/search/movie", {"api_key": "the-key", "language": "fr-FR", "query": "Dune"}),
-        ("/3/movie/42", {"api_key": "the-key", "language": "fr-FR"}),  # No videos, images, ... appended: the answer stays small
+        ("/3/movie/42", {"api_key": "the-key", "language": "fr-FR", "append_to_response": "release_dates"}),  # No videos, images, ...: the answer stays small
     ]
 
 
@@ -92,15 +92,17 @@ def test_the_age_comes_with_the_details_without_another_request():
                            {"iso_3166_1": "GB", "release_dates": [{"certification": "12A"}, {"certification": "15"}]}]}
     movie = {"search__movie": {"results": [DUNE_2021]}, "movie__42": {"runtime": 155, "release_dates": ratings}}
 
-    source, http_client = make_source(("DE", "GB", "FR"), **movie)
+    source, http_client = make_source(**movie)
     metadata = source.search("Dune", 2021)
     assert (metadata.age, metadata.duration_s) == ("15", 155 * 60)  # DE does not know, GB rated two versions
     assert [query.get("append_to_response") for _path, query, _limiter in http_client.requests] == [None, "release_dates"]
 
-    assert make_source(("FR",), **movie)[0].search("Dune", 2021).age == "0"
-    assert make_source(("US",), **movie)[0].search("Dune", 2021).age == ""
+    ratings["results"] = ratings["results"][:1]
+    assert make_source(**movie)[0].search("Dune", 2021).age == "0"
+    ratings["results"] = []
+    assert make_source(**movie)[0].search("Dune", 2021).age == ""
 
-    serie, _ = make_source(("DE",), search__tv={"results": [FARGO]}, tv__7={"content_ratings": {"results": [{"iso_3166_1": "DE", "rating": "16"}]}})
+    serie, _ = make_source(search__tv={"results": [FARGO]}, tv__7={"content_ratings": {"results": [{"iso_3166_1": "DE", "rating": "16"}]}})
     assert serie.search("Fargo", serie=True).age == "16"
 
 

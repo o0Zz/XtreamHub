@@ -45,9 +45,9 @@ def build_live(media) -> XTreamCodeLive:
                           icon_url=metadata.cover_url)
 
 
-def build_vod(media, show_age: bool = False) -> XTreamCodeVod:
+def build_vod(media) -> XTreamCodeVod:
     metadata = media.get_metadata()
-    vod = XTreamCodeVod(name=_with_age(metadata.filename, metadata) if show_age else metadata.filename,
+    vod = XTreamCodeVod(name=_with_age(metadata.filename, metadata),
                         # Without the age: players keep their favourites by id
                         vod_id=XTreamCodeEntry(metadata.filename, XTreamCodeType.VOD).get_entry_id(),
                         extension=metadata.extension,
@@ -85,14 +85,14 @@ def build_episode(media) -> XTreamCodeEpisode:
     return episode
 
 
-def _add_serie_episode(category: XTreamCodeCategory, media, show_age: bool) -> None:
+def _add_serie_episode(category: XTreamCodeCategory, media) -> None:
     metadata = media.get_metadata()
     if metadata.season is None or metadata.episode is None:
         raise ValueError("serie without season or episode number")
 
     episode = build_episode(media)  # Built first: nothing is added to the category when the episode is invalid
 
-    serie = XTreamCodeSerie(name=_with_age(metadata.title, metadata) if show_age else metadata.title,
+    serie = XTreamCodeSerie(name=_with_age(metadata.title, metadata),
                             serie_id=XTreamCodeSerie(metadata.title).get_entry_id(),  # Without the age, as a movie
                             cover_url=metadata.cover_url, description=metadata.description)
     if serie not in category:
@@ -120,13 +120,12 @@ def _category_id(name: str, category_type, types_by_name: dict):
     return zlib.crc32(f"{name}#{category_type}".encode()) & XTREAMCODE_ID_MAX_VALUE
 
 
-def build_categories(groups, all_groups=None, show_age: bool = False) -> tuple[dict, int]:
+def build_categories(groups, all_groups=None) -> tuple[dict, int]:
     """Build the categories published by the server.
 
     groups: iterable of objects with get_category_name() and get_media_list().
     all_groups: every group of the application when `groups` is only what some users see: a category then has the
     same id for everybody.
-    show_age: the age goes after the names of the movies and series, when it is known.
     Returns (categories by id, count of media published).
     """
     # Snapshot: groups can be refreshed by another thread while the catalog is built
@@ -165,9 +164,9 @@ def build_categories(groups, all_groups=None, show_age: bool = False) -> tuple[d
             if media.get_type() == MediaType.Live:
                 category.add_entry(build_live(media))
             elif media.get_type() == MediaType.Movie:
-                category.add_entry(build_vod(media, show_age))
+                category.add_entry(build_vod(media))
             else:
-                _add_serie_episode(category, media, show_age)
+                _add_serie_episode(category, media)
         except Exception as e:
             # A broken media must never prevent the rest of the catalog from being published
             _LOGGER.error(f"Unable to publish '{metadata.filename}' in category '{category_name}', ignoring it ({type(e).__name__}: {e})")

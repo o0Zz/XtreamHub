@@ -62,8 +62,7 @@ def build_metadata_source(config, http_client):
     # Imported on demand: cinemagoer is optional
     if config.global_.metadata_source == "tmdb":
         from .metadata.tmdb import MetadataTMDb
-        return MetadataTMDb(http_client, config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size,
-                            config.global_.age_countries)
+        return MetadataTMDb(http_client, config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size)
     if config.global_.metadata_source == "imdb":
         try:
             from .metadata.imdb_ import MetadataImdb

@@ -156,15 +156,15 @@ def test_epg_channels():
     assert epg_channels[0].get_channel_id() == "tf1.fr"
 
 
-def test_the_age_is_shown_when_asked_and_known_and_never_changes_the_ids():
-    def publish(age, show_age):
+def test_the_age_is_shown_when_known_and_never_changes_the_ids():
+    def publish(age):
         medias = [make_media("Shrek", age=age), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1, age=age)]
-        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")], show_age=show_age)
+        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")])
         entries = [entry for category in categories.values() for entry in category.get_entries()]
         # The ids the library gives to these names
         assert [entry.get_entry_id() for entry in entries] == [XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id(), XTreamCodeSerie("Serie").get_entry_id()]
         return [entry.get_name() for entry in entries]
 
-    assert publish("6", True) == ["Shrek [6+]", "Serie [6+]"]
-    assert publish("0", True) == ["Shrek [0+]", "Serie [0+]"]
-    assert publish("", True) == publish("6", False) == ["Shrek", "Serie"]
+    assert publish("6") == ["Shrek [6+]", "Serie [6+]"]
+    assert publish("0") == ["Shrek [0+]", "Serie [0+]"]
+    assert publish("") == ["Shrek", "Serie"]

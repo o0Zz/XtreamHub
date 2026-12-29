@@ -36,8 +36,7 @@ LISTS = {
 
 # Paths, ports and logger are only edited by hand: a mistake there locks the administrator out
 SETTINGS = {
-    "global": frozenset(["metadata_source", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category",
-                         "age_countries"]),
+    "global": frozenset(["metadata_source", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
     "torrent": frozenset(["type", "uri", "username", "password", "max_downloads", "max_downloads_hours"]),
 }

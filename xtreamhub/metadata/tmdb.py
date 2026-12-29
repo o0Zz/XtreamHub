@@ -66,15 +66,18 @@ def _words(title: str) -> set:
     return set(re.split(r"[:\- ]", title.lower()))
 
 
+# Countries whose age rating is used, best first. Germany (0, 6, 12, 16, 18) is more precise for children than France,
+# where most movies are "TP"
+AGE_COUNTRIES = ("DE", "GB", "FR", "US")
+
+
 class MetadataTMDb(MetadataBase):
-    def __init__(self, http_client, api_key, language, thumbnail_size="w500", backdrop_size="w1280", age_countries=()):
+    def __init__(self, http_client, api_key, language, thumbnail_size="w500", backdrop_size="w1280"):
         """
         http_client: utils.httpclient.HTTPClient.
         thumbnail_size: w92, w154, w185, w342, w500, original
         backdrop_size: w300, w780, w1280, original
-        age_countries: countries whose age rating is used, best first. Empty: the ages are not asked
         """
-        self.m_age_countries = age_countries
         self.m_http_client = http_client
         self.m_api_key = api_key
         self.m_language = language
@@ -138,11 +141,11 @@ class MetadataTMDb(MetadataBase):
 
     def __add_details(self, metadata: MediaMetadata, kind: str, media_id) -> None:
         """Duration and age. The search results do not hold them: one details request, without any extra part
-        (append_to_response) but the age ratings when they are wanted, so the answer stays small.
+        (append_to_response) but the age ratings, so the answer stays small.
         A serie gives the usual duration of its episodes."""
         ratings = "release_dates" if kind == "movie" else "content_ratings"
         try:
-            details = self.__get(f"{kind}/{media_id}", **({"append_to_response": ratings} if self.m_age_countries else {}))
+            details = self.__get(f"{kind}/{media_id}", append_to_response=ratings)
             minutes = details.get("runtime") if kind == "movie" else next(iter(details.get("episode_run_time") or []), 0)
             metadata.duration_s = int(minutes or 0) * 60
             metadata.age = self.__age((details.get(ratings) or {}).get("results") or [])
@@ -152,7 +155,7 @@ class MetadataTMDb(MetadataBase):
     def __age(self, results: list) -> str:
         """From the first country that rated the title, its highest age when it rated several versions."""
         by_country = {result.get("iso_3166_1"): result for result in results}
-        for country in self.m_age_countries:
+        for country in AGE_COUNTRIES:
             result = by_country.get(country) or {}
             # A movie has a rating per release, a serie has one
             ratings = [release.get("certification") for release in result.get("release_dates") or []] or [result.get("rating")]

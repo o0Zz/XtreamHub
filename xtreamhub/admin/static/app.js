@@ -180,10 +180,6 @@ const WIDGETS = {
     const input = el("input", { type: "text", value: value ?? "", required: Boolean(field.required), spellcheck: false, placeholder: field.placeholder ?? "" });
     return { element: input, get: () => input.value.trim() || null };
   },
-  words(field, value) {
-    const input = el("input", { type: "text", value: (value ?? []).join(", "), spellcheck: false, placeholder: field.placeholder ?? "" });
-    return { element: input, get: () => { const words = input.value.toUpperCase().split(/[\s,]+/).filter(Boolean); return words.length ? words : null; } };
-  },
   password(field, value) {
     const input = el("input", { type: "password", autocomplete: "new-password", placeholder: value ? "Unchanged" : "", required: Boolean(field.required && !value) });
     const show = el("input", { type: "checkbox", onchange: () => { input.type = show.checked ? "text" : "password"; } });
@@ -413,7 +409,6 @@ const LANGUAGES = [["fr-FR", "Français"], ["en-US", "English"], ["de-DE", "Deut
 const SETTINGS = {
   general: [
     { key: "timezone_seconds", label: "Timezone", type: "timezone", help: "Used by the TV guide and the last day of the users. It does not follow summer time by itself." },
-    { key: "age_countries", label: "Show the age after the titles, as rated in", type: "words", placeholder: "DE, GB, FR", help: "Country codes, best first. Example: Shrek [6+]. Empty: not shown" },
     { key: "refresh_category", label: "Category of the \"Refresh\" movie", type: "text", placeholder: "Tools", help: "A movie that reloads everything when it is played. Empty: not published" },
   ],
   source: [

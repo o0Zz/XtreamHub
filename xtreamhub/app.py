@@ -261,7 +261,7 @@ class Application:
 
     def publish_catalog(self) -> None:
         watch = Stopwatch()
-        categories, media_count = catalog.build_categories(self.m_groups.values(), show_age=bool(self.m_config.global_.age_countries))
+        categories, media_count = catalog.build_categories(self.m_groups.values())
         if self.m_config.global_.refresh_category:
             catalog.add_refresh_entry(categories, self.m_config.global_.refresh_category, self.m_refresh_stream)
         watch.lap("build")
@@ -271,8 +271,7 @@ class Application:
         _LOGGER.info(f"XTreamCodeServer entries updated (Groups: {len(self.m_groups)}, Categories: {len(categories)}, Media: {media_count}) in {watch}")
 
     def __build_restricted_catalog(self, group_names: frozenset) -> dict:
-        categories, _count = catalog.build_categories([group for name, group in self.m_groups.items() if name in group_names], self.m_groups.values(),
-                                                       show_age=bool(self.m_config.global_.age_countries))
+        categories, _count = catalog.build_categories([group for name, group in self.m_groups.items() if name in group_names], self.m_groups.values())
         if self.m_config.global_.refresh_category:
             catalog.add_refresh_entry(categories, self.m_config.global_.refresh_category, self.m_refresh_stream)
         return categories
