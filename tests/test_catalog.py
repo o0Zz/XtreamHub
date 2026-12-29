@@ -84,15 +84,17 @@ def test_movie_fields():
     metadata.genres = ["comedy", "sci-fi"]
     metadata.release_date = datetime.datetime(2020, 5, 17)
     metadata.duration_s = 5400
+    metadata.age = "12"
 
     categories, _ = catalog.build_categories([FakeGroup([media], "Movies")])
     vod = by_name(categories)["Movies"].get_entries()[0]
 
-    assert vod.get_name() == "Film 2020.mkv"
+    assert vod.get_name() == "Film 2020.mkv [12+]"
     assert vod.get_container_extension() == "mkv"
     assert vod.get_stream() is media.get_stream()
     assert vod.get_cover_url() == "http://cover"
     info = vod.get_info_json()["info"]
+    assert info["age"] == "12"
     assert info["genre"] == "Comedy, Sci-fi" or "Comedy" in str(info)
 
 

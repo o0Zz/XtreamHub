@@ -60,6 +60,7 @@ def build_vod(media) -> XTreamCodeVod:
     vod.set_director(metadata.director)
     vod.set_actors(metadata.actors)
     vod.set_genres(metadata.genres_str)
+    vod.set_age(metadata.age)
     vod.set_added_timestamp(metadata.added_timestamp)
     vod.set_backdrop_url(metadata.backdrop_url)
     return vod
