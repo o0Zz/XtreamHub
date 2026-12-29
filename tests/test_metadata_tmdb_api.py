@@ -85,3 +85,22 @@ def test_the_key_is_never_logged(caplog):
     text = "\n".join(record.getMessage() for record in caplog.records if record.name.startswith("xtreamhub"))
     assert "api.themoviedb.org" in text
     assert "the-key" not in text + str(error.value)
+
+
+def test_ratings_of_a_movie_and_of_a_serie():
+    source, http_client = make_source(
+        search__movie={"results": [DUNE_1984, DUNE_2021]}, search__tv={"results": [FARGO]},
+        movie__42__release_dates={"results": [{"iso_3166_1": "FR", "release_dates": [{"certification": ""}, {"certification": "TP"}]},
+                                              {"iso_3166_1": "DE", "release_dates": [{"certification": "12"}]}, {"iso_3166_1": "IT", "release_dates": []}]},
+        tv__7__content_ratings={"results": [{"iso_3166_1": "DE", "rating": "16"}]})
+
+    assert source.find_ratings("Dune (2021)", 2021) == {"FR": ["TP"], "DE": ["12"], "IT": []}
+    assert len(http_client.requests) == 2
+    assert source.find_ratings("Fargo", None, serie=True) == {"DE": ["16"]}
+
+
+def test_no_rating_of_a_movie_of_another_year():
+    source, http_client = make_source(search__movie={"results": [DUNE_1984]})
+    assert source.find_ratings("Dune", 2021) == {}
+    assert len(http_client.requests) == 1
+    assert make_source(search__movie={"results": []}, search__tv={"results": []})[0].find_ratings("Nothing") == {}

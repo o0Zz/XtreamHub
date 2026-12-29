@@ -3,7 +3,7 @@ import datetime
 from xtreamhub.server import catalog
 from xtreamhub.epg.model import XMLTV_EPGChannel, XMLTV_EPGProgramme
 from xtreamhub.media import MediaType
-from xtreamcodeserver import XTreamCodeCategory, XTreamCodeType
+from xtreamcodeserver import XTreamCodeCategory, XTreamCodeSerie, XTreamCodeType, XTreamCodeVod
 
 from .fakes import FakeStream, make_media
 
@@ -154,3 +154,22 @@ def test_epg_channels():
 
     assert len(epg_channels) == 1
     assert epg_channels[0].get_channel_id() == "tf1.fr"
+
+
+def test_the_age_is_shown_after_the_name_and_never_changes_the_ids():
+    def publish(age):
+        medias = [make_media("Shrek"), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1)]
+        for media in medias:
+            media.get_metadata().age = age
+        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")])
+        return [entry for category in categories.values() for entry in category.get_entries()]
+
+    without, known, unknown = publish(None), publish("6"), publish("")
+    assert [entry.get_name() for entry in without] == ["Shrek", "Serie"]
+    assert [entry.get_name() for entry in known] == ["Shrek [6+]", "Serie [6+]"]
+    assert [entry.get_name() for entry in unknown] == ["Shrek [?]", "Serie [?]"]
+    ids = [entry.get_entry_id() for entry in without]
+    assert [entry.get_entry_id() for entry in known] == [entry.get_entry_id() for entry in unknown] == ids
+    # The ids of the library, as before this option existed
+    assert ids == [XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id(), XTreamCodeSerie("Serie").get_entry_id()]
+    assert [entries[0].get_info_json()["info"]["age"] for entries in (without, known, unknown)] == ["", "6", ""]

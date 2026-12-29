@@ -72,6 +72,14 @@ def build_metadata_source(config, http_client):
     return None
 
 
+def build_age_resolver(config, cache, http_client):
+    """config: AppConfig. None when the ages are not asked for."""
+    if not config.global_.age_countries:
+        return None
+    from .metadata.age import AgeResolver
+    return AgeResolver(cache, build_metadata_source(config, http_client), config.global_.age_countries)
+
+
 def build_torrent_client(config, verify_https: bool = True):
     """config: TorrentConfig. A new type: its class here, its name in config.TORRENT_TYPES and in admin/static/app.js."""
     from .torrent.qbittorrent import QBittorrentClient

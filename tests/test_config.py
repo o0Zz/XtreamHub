@@ -242,3 +242,16 @@ def test_download_limit():
         broken = {**data, "torrent": {**data["torrent"], key: value}}
         with pytest.raises(ConfigError, match=rf"torrent\.{key}: expected"):
             parse_config(broken)
+
+
+def test_age_countries():
+    data = copy.deepcopy(MINIMAL)
+    data["global"].update(metadata_source="tmdb", age_countries=["DE", "FR"])
+    data["tmdb"] = {"api_key": "k"}
+    assert parse_config(data).global_.age_countries == ("DE", "FR")
+    data["global"]["age_countries"] = ["de"]
+    with pytest.raises(ConfigError, match=r"global\.age_countries\[0\]: expected a country code"):
+        parse_config(data)
+    data["global"].update(metadata_source=None, age_countries=["DE"])
+    with pytest.raises(ConfigError, match="needs metadata_source"):
+        parse_config(data)

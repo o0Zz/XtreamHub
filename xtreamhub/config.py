@@ -59,6 +59,7 @@ class GlobalConfig:
     cache_miss_expiration_seconds: int = DEFAULT_CACHE_MISS_EXPIRATION_SECONDS
     metadata_source: str | None = None
     timezone_seconds: int = 0
+    age_countries: tuple[str, ...] = ()   # Countries whose age rating is shown after the titles, best first. Empty: not shown
     refresh_category: str | None = None   # Category of the "Refresh" movie, None: not published
     ffmpeg: str = "ffmpeg"                # Program generating the live videos (Refresh movie)
     font_file: str | None = None          # Font of the live videos, None: a DejaVu / Arial font found on the system
@@ -534,10 +535,16 @@ def parse_config(data) -> AppConfig:
         cache_miss_expiration_seconds=global_section.get("cache_miss_expiration_seconds", int, default=DEFAULT_CACHE_MISS_EXPIRATION_SECONDS),
         metadata_source=global_section.get("metadata_source", str, default=None, choices=METADATA_SOURCES),
         timezone_seconds=global_section.get("timezone_seconds", int, default=0),
+        age_countries=global_section.list_of("age_countries", str),
         refresh_category=global_section.get("refresh_category", str, default=None),
         ffmpeg=global_section.get("ffmpeg", str, default="ffmpeg"),
         font_file=global_section.get("font_file", str, default=None),
     )
+    for index, country in enumerate(global_config.age_countries):
+        if not re.fullmatch("[A-Z]{2}", country):
+            raise ConfigError(f"global.age_countries[{index}]: expected a country code of two capital letters (DE, GB, FR...), got {country!r}")
+    if global_config.age_countries and global_config.metadata_source != "tmdb":
+        raise ConfigError("global.age_countries: needs metadata_source: \"tmdb\", the only source of ages")
 
     tmdb = None
     if global_config.metadata_source == "tmdb":

@@ -93,17 +93,7 @@ class MetadataTMDb(MetadataBase):
 
     def search(self, name, year=None, serie=False):
         """Raises HTTPError when TMDb does not answer."""
-        if not name:
-            return None
-
-        name = search_name(name, year)
-        kind = "tv" if serie else "movie"
-        results = self.__search(kind, name)
-        if not results and not serie:
-            kind = "tv"
-            results = self.__search(kind, name)
-
-        best = self.__choose(results, name, year)
+        kind, best = self.__find(name, year, serie)
         if best is None:
             return None
 
@@ -119,6 +109,37 @@ class MetadataTMDb(MetadataBase):
         metadata.genres = list(dict.fromkeys(genre for genre_id in best.get("genre_ids") or [] for genre in GENRES.get(genre_id, ())))
         metadata.duration_s = self.__duration_s(kind, best.get("id"))
         return metadata
+
+    def find_ratings(self, name, year=None, serie=False) -> dict:
+        """The age ratings of a title: country -> list of ratings ({"FR": ["12"]}), empty when it is not found.
+        Raises HTTPError when TMDb does not answer."""
+        kind, best = self.__find(name, year, serie)
+        if best is None:
+            return {}
+        if kind == "movie" and year:
+            date = parse_date(best.get("release_date"))
+            if date is None or abs(date.year - year) > 1:
+                return {}  # Likely another movie: a wrong age is worse than none
+
+        answer = self.__get(f"{kind}/{best['id']}/{'release_dates' if kind == 'movie' else 'content_ratings'}")
+        ratings = {}
+        for country in answer.get("results") or []:
+            values = [release.get("certification") for release in country.get("release_dates") or []] if kind == "movie" else [country.get("rating")]
+            ratings.setdefault(country.get("iso_3166_1"), []).extend(value for value in values if value)
+        return ratings
+
+    def __find(self, name, year, serie) -> tuple:
+        """("movie" or "tv", the best result or None)."""
+        if not name:
+            return None, None
+
+        name = search_name(name, year)
+        kind = "tv" if serie else "movie"
+        results = self.__search(kind, name)
+        if not results and not serie:
+            kind = "tv"
+            results = self.__search(kind, name)
+        return kind, self.__choose(results, name, year)
 
     @staticmethod
     def __choose(results: list, name: str, year):

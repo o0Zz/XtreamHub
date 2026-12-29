@@ -6,6 +6,7 @@ global:
     cache_expiration_seconds: 2592000        # 30 days: lifetime of a metadata found online
     cache_miss_expiration_seconds: 86400     # 1 day: a title nothing was found for is searched again after this delay
     metadata_source: "tmdb"                  # "tmdb", "imdb" or null (no online metadata)
+    # age_countries: ["DE", "GB", "FR"]     # shows the age after the titles: "Shrek [6+]", "[?]" when unknown. Needs tmdb
     timezone_seconds: +7200
     # A "Refresh" movie in this category: playing it reloads every media provider and shows the progress live.
     # Needs ffmpeg (in the Docker image). Not published when not set.

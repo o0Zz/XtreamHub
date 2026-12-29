@@ -110,6 +110,9 @@ class Application:
                                                          self.m_http_client, self.__limiter_of(provider.uri), self.m_downloader)
             for provider in config.media_providers
         }
+        age_resolver = factory.build_age_resolver(config, self.m_cache, self.m_http_client)
+        for provider in self.m_media_providers.values():
+            provider.set_age_resolver(age_resolver)
         self.m_xmltv_providers = {
             provider.name: factory.build_xmltv_provider(provider, lambda provider: self.m_event_loop.post(XmltvProviderRefreshed(provider)),
                                                          self.m_http_client, self.__limiter_of(provider.uri))

@@ -38,7 +38,7 @@ xtreamhub/
   filters.py      by name, category, genre, year, type
   orders.py       by name, rate, year
   providers/      base.py, then one file per source: xtreamcode, m3u, filesystem, c411
-  metadata/       resolver.py (cache and sources), tmdb.py, imdb_.py
+  metadata/       resolver.py (cache and sources), age.py (age ratings), tmdb.py, imdb_.py
   epg/            TV guide: provider.py, parser.py (XMLTV), model.py
   groups/         movies.py, channels.py (fixed list of channels, alive check)
   server/         what the players see: catalog.py, entryprovider.py (one catalog per set of allowed groups), credentials.py
@@ -87,6 +87,9 @@ from two sources is searched once.
 | A source failed | 1 hour at most |
 
 After 5 failures in a row a source is left alone for 5 minutes. The media skipped meanwhile are searched at the next refresh.
+
+The ages (`age_countries`) are searched by the thread of the provider once its media are published, and published every 30 seconds
+as they come. `catalog.py` adds them to the names, and computes the identifiers without them.
 
 ## Connections to a provider
 
