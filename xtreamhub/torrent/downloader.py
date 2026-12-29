@@ -30,8 +30,6 @@ UNWATCHED_SECONDS = 30.0
 APPEAR_SECONDS = 30.0
 # How long a player waits for the client to start a torrent it just received, before it gets the video instead
 FILES_SECONDS = 10.0
-HOUR_SECONDS = 3600
-DAY_SECONDS = 24 * HOUR_SECONDS
 
 
 def _duration(seconds: int) -> str:
@@ -100,10 +98,10 @@ class TorrentDownloader:
     """
 
     def __init__(self, client, http_client, ffmpeg: str = "ffmpeg", font_file: str | None = None, clock=time.monotonic,
-                 find_local=None, max_per_hour: int = 0, max_per_day: int = 0):
+                 find_local=None, max_downloads: int = 0, max_downloads_hours: int = 24):
         """client: torrent.TorrentClientBase. http_client: downloads the .torrent files.
         find_local(file name): stream of the file of that name in the library, None when it is not there.
-        max_per_hour, max_per_day: torrents sent at most, for all the users together. 0: no limit."""
+        max_downloads: torrents sent at most in max_downloads_hours, for all the users together. 0: no limit."""
         self.m_client = client
         self.m_http_client = http_client
         self.m_ffmpeg = ffmpeg
@@ -118,8 +116,9 @@ class TorrentDownloader:
         self.m_pieces = weakref.WeakValueDictionary()  # infohash -> TorrentPieces of the streams being played
         self.m_unreadable_folders = set()  # Told once
         self.m_download_lock = threading.Lock()
-        self.m_limits = [(count, seconds, name) for count, seconds, name in ((max_per_hour, HOUR_SECONDS, "hour"), (max_per_day, DAY_SECONDS, "day")) if count]
-        self.m_sent = deque(maxlen=max(max_per_hour, max_per_day))  # When the last torrents were sent, for the limits
+        self.m_max_downloads = max_downloads
+        self.m_max_downloads_hours = max_downloads_hours
+        self.m_sent = deque(maxlen=max_downloads)  # When the last torrents were sent, for the limit
 
     def close(self) -> None:
         self.m_client.close()
@@ -267,16 +266,12 @@ class TorrentDownloader:
 
     def __limit_reached(self) -> str | None:
         """What to tell when no torrent can be sent now, None when one can."""
-        reached = []
-        for count, seconds, name in self.m_limits:
-            if len(self.m_sent) >= count:
-                left = self.m_sent[-count] + seconds - self.m_clock()  # Until the oldest that counts is out of the period
-                if left > 0:
-                    reached.append((left, f"{count} per {name} at most"))
-        if not reached:
+        if not self.m_max_downloads or len(self.m_sent) < self.m_max_downloads:
             return None
-        left, limit = max(reached)
-        return f"{limit}, try again in {_duration(int(left) + 1)}"
+        left = self.m_sent[0] + self.m_max_downloads_hours * 3600 - self.m_clock()  # Until the oldest is out of the period
+        if left <= 0:
+            return None
+        return f"{self.m_max_downloads} in {self.m_max_downloads_hours} h at most, try again in {_duration(int(left) + 1)}"
 
     def follow(self, infohash: str) -> tuple[str, bool]:
         """Where a download that was sent is. Same answer as download()."""

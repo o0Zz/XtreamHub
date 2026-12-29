@@ -85,7 +85,7 @@ def build_torrent_downloader(config, http_client, find_local=None):
     from .torrent.downloader import TorrentDownloader
     return TorrentDownloader(build_torrent_client(config.torrent, config.http_client.verify_https), http_client,
                              ffmpeg=config.global_.ffmpeg, font_file=config.global_.font_file, find_local=find_local,
-                             max_per_hour=config.torrent.max_downloads_per_hour, max_per_day=config.torrent.max_downloads_per_day)
+                             max_downloads=config.torrent.max_downloads, max_downloads_hours=config.torrent.max_downloads_hours)
 
 
 def build_media_provider(config: MediaProviderConfig, metadata_resolver, onrefresh_done_cb, proxy_registry, http_client, limiter=None, downloader=None):

@@ -70,8 +70,8 @@ To see what the filters keep, load everything once and log the result (`*` marks
   - The player waits for the first part. If it gives up because the torrent is slow, play again: the download went on.
   - A download slower than the movie makes it pause. Jumping further than what is downloaded waits for that part, and the player may give up.
   - These torrents are downloaded from start to end, which helps the other peers a little less.
-- `max_downloads_per_hour` and `max_downloads_per_day` in the `torrent` section limit the torrents sent, for all the users together
-  (0 or not set: no limit). Over the limit, the player shows when to try again. Playing what is already downloaded or in
+- `max_downloads` in the `torrent` section limits the torrents sent during the last `max_downloads_hours` (24 when not set), for all the
+  users together. 0 or not set: no limit. Over the limit, the player shows when to try again. Playing what is already downloaded or in
   download always works. The count starts again when XtreamHub restarts.
 - Closing the player does not stop the download. Playing the media again joins it.
 - The files go to the default folder of the torrent client. Add a `filesystem` source on that folder, or on the one you move them to.

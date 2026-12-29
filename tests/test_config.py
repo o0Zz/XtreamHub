@@ -238,12 +238,13 @@ def test_former_names_still_work():
         parse_config(data)
 
 
-def test_download_limits():
+def test_download_limit():
     data = copy.deepcopy(MINIMAL)
     data["torrent"] = {"type": "qbittorrent", "uri": "http://nas:8080"}
-    assert (parse_config(data).torrent.max_downloads_per_hour, parse_config(data).torrent.max_downloads_per_day) == (0, 0)
-    data["torrent"].update(max_downloads_per_hour=5, max_downloads_per_day=10)
-    assert (parse_config(data).torrent.max_downloads_per_hour, parse_config(data).torrent.max_downloads_per_day) == (5, 10)
-    data["torrent"]["max_downloads_per_day"] = -1
-    with pytest.raises(ConfigError, match=r"torrent\.max_downloads_per_day: expected 0"):
-        parse_config(data)
+    assert (parse_config(data).torrent.max_downloads, parse_config(data).torrent.max_downloads_hours) == (0, 24)
+    data["torrent"].update(max_downloads=5, max_downloads_hours=12)
+    assert (parse_config(data).torrent.max_downloads, parse_config(data).torrent.max_downloads_hours) == (5, 12)
+    for key, value in (("max_downloads", -1), ("max_downloads_hours", 0)):
+        broken = {**data, "torrent": {**data["torrent"], key: value}}
+        with pytest.raises(ConfigError, match=rf"torrent\.{key}: expected"):
+            parse_config(broken)
