@@ -160,8 +160,9 @@ def test_a_hand_edit_is_never_overwritten(path):
 def test_settings(path):
     file = ConfigFile(path)
     config = file.save_settings(file.read()["version"], {"global": {"metadata_source": "tmdb", "timezone_seconds": 3600}, "tmdb": {"api_key": "k", "language": None},
-                                                         "torrent": {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "username": None}})
+                                                         "torrent": {"type": "qbittorrent", "uri": "http://192.0.2.1:8080", "username": None, "max_downloads_per_hour": 5}})
     assert (config.global_.metadata_source, config.global_.timezone_seconds, config.tmdb.api_key, config.torrent.uri) == ("tmdb", 3600, "k", "http://192.0.2.1:8080")
+    assert config.torrent.max_downloads_per_hour == 5
     assert "k" not in file.read()["tmdb"].values()
     assert file.save_settings(file.read()["version"], {"torrent": None}).torrent is None
 

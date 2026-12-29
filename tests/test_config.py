@@ -236,3 +236,14 @@ def test_former_names_still_work():
     data["server"] = data["http_proxy_server"]
     with pytest.raises(ConfigError, match="http_proxy_server: replaced by server, remove it"):
         parse_config(data)
+
+
+def test_download_limits():
+    data = copy.deepcopy(MINIMAL)
+    data["torrent"] = {"type": "qbittorrent", "uri": "http://nas:8080"}
+    assert (parse_config(data).torrent.max_downloads_per_hour, parse_config(data).torrent.max_downloads_per_day) == (0, 0)
+    data["torrent"].update(max_downloads_per_hour=5, max_downloads_per_day=10)
+    assert (parse_config(data).torrent.max_downloads_per_hour, parse_config(data).torrent.max_downloads_per_day) == (5, 10)
+    data["torrent"]["max_downloads_per_day"] = -1
+    with pytest.raises(ConfigError, match=r"torrent\.max_downloads_per_day: expected 0"):
+        parse_config(data)

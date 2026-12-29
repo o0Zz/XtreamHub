@@ -131,6 +131,8 @@ media_providers:
 #   uri: "http://qbittorrent:8080"
 #   username: "admin"                        # leave username out when qBittorrent lets this host in without login
 #   password: "qbittorrent-password"
+#   max_downloads_per_hour: 5                # all users together, protects your ratio. 0 or not set: no limit
+#   max_downloads_per_day: 10                # same, in 24 hours
 
 groups:
   - name: "local_movies"

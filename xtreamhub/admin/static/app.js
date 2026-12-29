@@ -429,6 +429,8 @@ const SETTINGS = {
     { key: "uri", label: "Address", type: "text", placeholder: "http://qbittorrent:8080", help: "Empty: no download" },
     { key: "username", label: "Username", type: "text", help: "Empty: no login needed from this host" },
     { key: "password", label: "Password", type: "password" },
+    { key: "max_downloads_per_hour", label: "Downloads per hour at most", type: "number", min: 0, placeholder: "0", help: "All users together, protects your ratio. 0: no limit" },
+    { key: "max_downloads_per_day", label: "Downloads in 24 hours at most", type: "number", min: 0, placeholder: "0", help: "0: no limit" },
   ],
 };
 

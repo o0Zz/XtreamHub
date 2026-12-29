@@ -38,7 +38,7 @@ LISTS = {
 SETTINGS = {
     "global": frozenset(["metadata_source", "timezone_seconds", "cache_expiration_seconds", "cache_miss_expiration_seconds", "refresh_category"]),
     "tmdb": frozenset(["api_key", "language", "thumb_size", "backdrop_size"]),
-    "torrent": frozenset(["type", "uri", "username", "password"]),
+    "torrent": frozenset(["type", "uri", "username", "password", "max_downloads_per_hour", "max_downloads_per_day"]),
 }
 
 

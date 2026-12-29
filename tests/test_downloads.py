@@ -184,3 +184,37 @@ def test_message_stream_starts_a_download_when_played():
     session = stream.m_starter.get()  # What opening the stream does
     session.wait(timeout=5)
     assert client.added
+
+
+def test_downloads_are_limited_per_hour_and_per_day():
+    client, clock = FakeClient(), Clock()
+    http_client = FakeHTTPClient({("/api", None): "d8:announce"})
+    downloader = TorrentDownloader(client, http_client, clock=clock, max_per_hour=2, max_per_day=3)
+
+    assert downloader.download("a", TORRENT_URL)[0] == "Added to download"
+    clock.now += 600
+    assert downloader.download("b", TORRENT_URL)[0] == "Added to download"
+    fetched = len(http_client.requests)
+    assert downloader.download("c", TORRENT_URL) == ("Too many downloads\n2 per hour at most, try again in 50 min", True)
+    assert len(http_client.requests) == fetched  # Nothing asked to the site
+    assert downloader.find_file("c", TORRENT_URL) is None  # The player gets the video that tells it
+    # What was sent before can still be played
+    assert downloader.download("a", TORRENT_URL) == ("Downloading 0%\nwaiting for sources", False)
+
+    clock.now += 3000
+    assert downloader.download("c", TORRENT_URL)[0] == "Added to download"
+    clock.now += 3600
+    assert downloader.download("d", TORRENT_URL) == ("Too many downloads\n3 per day at most, try again in 22 h 00", True)
+    clock.now += 22 * 3600
+    assert downloader.download("d", TORRENT_URL)[0] == "Added to download"
+    assert [name for _, name in client.added] == ["a.torrent", "b.torrent", "c.torrent", "d.torrent"]
+
+
+def test_a_failed_download_does_not_count_in_the_limit():
+    client = FakeClient()
+    downloader = TorrentDownloader(client, FakeHTTPClient({("/api", None): "d8:announce"}), max_per_hour=1)
+    client.error = TorrentError("refused")
+    assert downloader.download("a", TORRENT_URL)[0].startswith("Download failed")
+    client.error = None
+    assert downloader.download("b", TORRENT_URL)[0] == "Added to download"
+    assert downloader.download("c", TORRENT_URL)[0].startswith("Too many downloads")

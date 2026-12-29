@@ -167,6 +167,8 @@ class TorrentConfig:
     uri: str
     username: str | None = None      # None: the client lets this host in without login
     password: str | None = None
+    max_downloads_per_hour: int = 0  # Torrents sent at most, for all the users together. 0: no limit
+    max_downloads_per_day: int = 0   # Same, in 24 hours
 
 
 @dataclass(frozen=True)
@@ -507,11 +509,16 @@ def _parse_torrent(root) -> TorrentConfig | None:
         return None
     # YAML reads an all-digit password as a number: accept it
     password = section.get("password", (str, int), default=None)
+    limits = {key: section.get(key, int, default=0) for key in ("max_downloads_per_hour", "max_downloads_per_day")}
+    for key, limit in limits.items():
+        if limit < 0:
+            raise ConfigError(f"{section.path}.{key}: expected 0 (no limit) or more, got {limit}")
     return TorrentConfig(
         type="qbittorrent" if name == "qbittorrent" else section.get("type", str, choices=TORRENT_TYPES),
         uri=section.get("uri", str),
         username=section.get("username", str, default=None),
         password=None if password is None else str(password),
+        **limits,
     )
 
 
