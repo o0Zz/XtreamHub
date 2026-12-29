@@ -67,12 +67,14 @@ def _words(title: str) -> set:
 
 
 class MetadataTMDb(MetadataBase):
-    def __init__(self, http_client, api_key, language, thumbnail_size="w500", backdrop_size="w1280"):
+    def __init__(self, http_client, api_key, language, thumbnail_size="w500", backdrop_size="w1280", age_countries=()):
         """
         http_client: utils.httpclient.HTTPClient.
         thumbnail_size: w92, w154, w185, w342, w500, original
         backdrop_size: w300, w780, w1280, original
+        age_countries: countries whose age rating is used, best first. Empty: the ages are not asked
         """
+        self.m_age_countries = age_countries
         self.m_http_client = http_client
         self.m_api_key = api_key
         self.m_language = language
@@ -93,7 +95,17 @@ class MetadataTMDb(MetadataBase):
 
     def search(self, name, year=None, serie=False):
         """Raises HTTPError when TMDb does not answer."""
-        kind, best = self.__find(name, year, serie)
+        if not name:
+            return None
+
+        name = search_name(name, year)
+        kind = "tv" if serie else "movie"
+        results = self.__search(kind, name)
+        if not results and not serie:
+            kind = "tv"
+            results = self.__search(kind, name)
+
+        best = self.__choose(results, name, year)
         if best is None:
             return None
 
@@ -107,39 +119,8 @@ class MetadataTMDb(MetadataBase):
         if best.get("backdrop_path"):
             metadata.backdrop_url = IMAGE_URL + self.m_backdrop_size + best["backdrop_path"]
         metadata.genres = list(dict.fromkeys(genre for genre_id in best.get("genre_ids") or [] for genre in GENRES.get(genre_id, ())))
-        metadata.duration_s = self.__duration_s(kind, best.get("id"))
+        self.__add_details(metadata, kind, best.get("id"))
         return metadata
-
-    def find_ratings(self, name, year=None, serie=False) -> dict:
-        """The age ratings of a title: country -> list of ratings ({"FR": ["12"]}), empty when it is not found.
-        Raises HTTPError when TMDb does not answer."""
-        kind, best = self.__find(name, year, serie)
-        if best is None:
-            return {}
-        if kind == "movie" and year:
-            date = parse_date(best.get("release_date"))
-            if date is None or abs(date.year - year) > 1:
-                return {}  # Likely another movie: a wrong age is worse than none
-
-        answer = self.__get(f"{kind}/{best['id']}/{'release_dates' if kind == 'movie' else 'content_ratings'}")
-        ratings = {}
-        for country in answer.get("results") or []:
-            values = [release.get("certification") for release in country.get("release_dates") or []] if kind == "movie" else [country.get("rating")]
-            ratings.setdefault(country.get("iso_3166_1"), []).extend(value for value in values if value)
-        return ratings
-
-    def __find(self, name, year, serie) -> tuple:
-        """("movie" or "tv", the best result or None)."""
-        if not name:
-            return None, None
-
-        name = search_name(name, year)
-        kind = "tv" if serie else "movie"
-        results = self.__search(kind, name)
-        if not results and not serie:
-            kind = "tv"
-            results = self.__search(kind, name)
-        return kind, self.__choose(results, name, year)
 
     @staticmethod
     def __choose(results: list, name: str, year):
@@ -155,14 +136,27 @@ class MetadataTMDb(MetadataBase):
             return len(_words(name) & title_words) - len(title_words - _words(name))
         return max(results, key=score, default=None)
 
-    def __duration_s(self, kind: str, media_id) -> int:
-        """Duration in seconds, 0 when unknown. The search results do not hold it: one details request, without
-        any extra part (append_to_response) so the answer stays small.
+    def __add_details(self, metadata: MediaMetadata, kind: str, media_id) -> None:
+        """Duration and age. The search results do not hold them: one details request, without any extra part
+        (append_to_response) but the age ratings when they are wanted, so the answer stays small.
         A serie gives the usual duration of its episodes."""
+        ratings = "release_dates" if kind == "movie" else "content_ratings"
         try:
-            details = self.__get(f"{kind}/{media_id}")
+            details = self.__get(f"{kind}/{media_id}", **({"append_to_response": ratings} if self.m_age_countries else {}))
             minutes = details.get("runtime") if kind == "movie" else next(iter(details.get("episode_run_time") or []), 0)
-            return int(minutes or 0) * 60
+            metadata.duration_s = int(minutes or 0) * 60
+            metadata.age = self.__age((details.get(ratings) or {}).get("results") or [])
         except (HTTPError, TypeError, ValueError) as e:
-            _LOGGER.debug(f"TMDb: no duration for {kind} {media_id} ({type(e).__name__})")
-            return 0
+            _LOGGER.debug(f"TMDb: no details for {kind} {media_id} ({type(e).__name__})")
+
+    def __age(self, results: list) -> str:
+        """From the first country that rated the title, its highest age when it rated several versions."""
+        by_country = {result.get("iso_3166_1"): result for result in results}
+        for country in self.m_age_countries:
+            result = by_country.get(country) or {}
+            # A movie has a rating per release, a serie has one
+            ratings = [release.get("certification") for release in result.get("release_dates") or []] or [result.get("rating")]
+            ages = [age for age in map(self.age_from_rating, ratings) if age]
+            if ages:
+                return max(ages, key=int)
+        return ""

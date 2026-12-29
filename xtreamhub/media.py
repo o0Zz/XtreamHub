@@ -105,7 +105,7 @@ class MediaMetadata:
     duration_s: int = 0
     director: str = ""
     actors: list = field(default_factory=list)
-    age: str | None = None             # Minimum age advised ("6"), "" when it is unknown, None when it is not looked for
+    age: str = ""                      # Minimum age advised: "0", "6", "12"...
 
     def __post_init__(self):
         self.title = (self.title or "").strip() or self.filename

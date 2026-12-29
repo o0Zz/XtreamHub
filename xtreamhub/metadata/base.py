@@ -1,3 +1,4 @@
+import re
 from abc import ABC, abstractmethod
 
 from ..media import MediaGenre
@@ -52,6 +53,10 @@ GENRES = {
     "téléfilm": MediaGenre.telefilm,
 }
 
+# Age ratings that hold no number. PG has no age of its own: 8 is what the BBFC advises
+_AGES = {"U": "0", "UC": "0", "TP": "0", "G": "0", "TV-Y": "0", "TV-G": "0", "PG": "8", "TV-PG": "8", "R": "17", "TV-MA": "17"}
+
+
 class MetadataBase(ABC):
     """An online source of metadata (TMDb, IMDb)."""
 
@@ -60,6 +65,13 @@ class MetadataBase(ABC):
         """Search a movie or a serie by title. Returns a MediaMetadata, or None when nothing was found.
         year: 0 or None when unknown. May raise on a network error."""
         raise NotImplementedError("Must be implemented by Subclasses !")
+
+    @staticmethod
+    def age_from_rating(rating) -> str:
+        """"12A" -> "12", "TP" -> "0", "PG-13" -> "13". Empty when it tells no age."""
+        rating = str(rating or "").strip().upper()
+        digits = re.search(r"\d+", rating)
+        return _AGES.get(rating) or (digits.group() if digits else "")
 
     @staticmethod
     def genres_from_str(genre_list) -> list:

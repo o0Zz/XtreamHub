@@ -11,7 +11,7 @@ threads, refresh, cache, connections.
 It runs on a Raspberry Pi (ARM, little RAM, SD card / USB disk, often shared with other services). Every change
 must keep it fast and light, check this before anything else:
 - No new request per media when the listing already holds the value. When one is unavoidable, it is done once and
-  cached (metadata cache), never repeated at each refresh. Ask the smallest answer (no `append_to_response` extras).
+  cached (metadata cache), never repeated at each refresh. Ask the smallest answer (no `append_to_response` extras, but the age ratings when `age_countries` asks for them).
 - Never open, probe or parse the media files themselves (no ffprobe on a refresh).
 - No heavy dependency, no background work that runs when nobody watches. ffmpeg only while a player plays.
 - Memory: lists are built once per refresh and replaced, no copy per viewer. Stream, do not load whole bodies.

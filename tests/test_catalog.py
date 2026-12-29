@@ -156,20 +156,15 @@ def test_epg_channels():
     assert epg_channels[0].get_channel_id() == "tf1.fr"
 
 
-def test_the_age_is_shown_after_the_name_and_never_changes_the_ids():
-    def publish(age):
-        medias = [make_media("Shrek"), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1)]
-        for media in medias:
-            media.get_metadata().age = age
-        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")])
-        return [entry for category in categories.values() for entry in category.get_entries()]
+def test_the_age_is_shown_when_asked_and_known_and_never_changes_the_ids():
+    def publish(age, show_age):
+        medias = [make_media("Shrek", age=age), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1, age=age)]
+        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")], show_age=show_age)
+        entries = [entry for category in categories.values() for entry in category.get_entries()]
+        # The ids the library gives to these names
+        assert [entry.get_entry_id() for entry in entries] == [XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id(), XTreamCodeSerie("Serie").get_entry_id()]
+        return [entry.get_name() for entry in entries]
 
-    without, known, unknown = publish(None), publish("6"), publish("")
-    assert [entry.get_name() for entry in without] == ["Shrek", "Serie"]
-    assert [entry.get_name() for entry in known] == ["Shrek [6+]", "Serie [6+]"]
-    assert [entry.get_name() for entry in unknown] == ["Shrek [?]", "Serie [?]"]
-    ids = [entry.get_entry_id() for entry in without]
-    assert [entry.get_entry_id() for entry in known] == [entry.get_entry_id() for entry in unknown] == ids
-    # The ids of the library, as before this option existed
-    assert ids == [XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id(), XTreamCodeSerie("Serie").get_entry_id()]
-    assert [entries[0].get_info_json()["info"]["age"] for entries in (without, known, unknown)] == ["", "6", ""]
+    assert publish("6", True) == ["Shrek [6+]", "Serie [6+]"]
+    assert publish("0", True) == ["Shrek [0+]", "Serie [0+]"]
+    assert publish("", True) == publish("6", False) == ["Shrek", "Serie"]

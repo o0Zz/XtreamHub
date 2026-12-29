@@ -232,6 +232,7 @@ class ProviderXTreamCode(ProviderBase):
         metadata.cover_url = info.get("cover_big") or info.get("movie_image")
         metadata.description = info.get("description") or info.get("plot")
         metadata.director = info.get("director") or ""
+        metadata.age = MetadataBase.age_from_rating(info.get("age") or info.get("mpaa_rating"))
 
         backdrop_path = info.get("backdrop_path")
         if isinstance(backdrop_path, list) and backdrop_path:

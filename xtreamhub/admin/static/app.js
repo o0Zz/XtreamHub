@@ -413,6 +413,7 @@ const LANGUAGES = [["fr-FR", "Français"], ["en-US", "English"], ["de-DE", "Deut
 const SETTINGS = {
   general: [
     { key: "timezone_seconds", label: "Timezone", type: "timezone", help: "Used by the TV guide and the last day of the users. It does not follow summer time by itself." },
+    { key: "age_countries", label: "Show the age after the titles, as rated in", type: "words", placeholder: "DE, GB, FR", help: "Country codes, best first. Example: Shrek [6+]. Empty: not shown" },
     { key: "refresh_category", label: "Category of the \"Refresh\" movie", type: "text", placeholder: "Tools", help: "A movie that reloads everything when it is played. Empty: not published" },
   ],
   source: [
@@ -423,9 +424,6 @@ const SETTINGS = {
     { key: "language", label: "Language", type: "select", options: LANGUAGES, default: "en-US" },
     { key: "thumb_size", label: "Poster size", type: "select", options: [["w92", "Tiny (92 px)"], ["w154", "Small (154 px)"], ["w185", "Small (185 px)"], ["w300", "Medium (300 px)"], ["w342", "Medium (342 px)"], ["w500", "Large (500 px)"], ["original", "Original (slow)"]], default: "w500" },
     { key: "backdrop_size", label: "Background size", type: "select", options: [["w300", "Small (300 px)"], ["w780", "Medium (780 px)"], ["w1280", "Large (1280 px)"], ["original", "Original (slow)"]], default: "w1280" },
-  ],
-  ages: [
-    { key: "age_countries", label: "Show the age after the titles, as rated in", type: "words", placeholder: "DE, GB, FR", help: "Country codes, best first: the next ones are used when a title is not rated there. Example: Shrek [6+], or [?] when unknown. Empty: not shown" },
   ],
   cache: [
     { key: "cache_expiration_seconds", label: "Keep what was found for", type: "period", placeholder: "30", help: "Then it is looked for again" },
@@ -560,11 +558,10 @@ async function thumbnailsPage() {
   config = await api("/api/config");
   const source = buildFields(SETTINGS.source, config.global);
   const tmdb = buildFields(SETTINGS.tmdb, config.tmdb);
-  const ages = buildFields(SETTINGS.ages, config.global);
   const cache = buildFields(SETTINGS.cache, config.global);
   const chosen = () => source.get().metadata_source;
   const note = el("p", { className: "muted" });
-  const tmdbFields = el("fieldset", {}, el("legend", {}, "TMDB options"), tmdb.element, ages.element);
+  const tmdbFields = el("fieldset", {}, el("legend", {}, "TMDB options"), tmdb.element);
   const cacheCard = card("Cache", "refresh", null, cache.element);
   const update = () => {
     tmdbFields.hidden = tmdbFields.disabled = chosen() !== "tmdb";
@@ -575,7 +572,7 @@ async function thumbnailsPage() {
   source.element.addEventListener("change", update);
   update();
   return settingsForm([card("Source", "thumbnails", null, el("div", { className: "fields" }, source.element, note, tmdbFields)), cacheCard],
-    () => ({ global: { ...source.get(), ...cache.get(), age_countries: chosen() === "tmdb" ? ages.get().age_countries : null }, ...(chosen() === "tmdb" ? { tmdb: tmdb.get() } : {}) }));
+    () => ({ global: { ...source.get(), ...cache.get() }, ...(chosen() === "tmdb" ? { tmdb: tmdb.get() } : {}) }));
 }
 
 async function downloadsPage() {

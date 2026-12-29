@@ -16,9 +16,9 @@ DUNE_2021 = {"id": 42, "title": "Dune", "release_date": "2021-09-15", "poster_pa
 FARGO = {"id": 7, "name": "Fargo", "first_air_date": "2014-04-15", "poster_path": None, "vote_average": 8.3, "genre_ids": [80, 10765, 878]}
 
 
-def make_source(**routes):
+def make_source(age_countries=(), **routes):
     http_client = FakeHTTPClient({(f"/3/{path.replace('__', '/')}", None): answer for path, answer in routes.items()})
-    return MetadataTMDb(http_client, "the-key", "fr-FR"), http_client
+    return MetadataTMDb(http_client, "the-key", "fr-FR", age_countries=age_countries), http_client
 
 
 def test_movie_of_the_right_year_with_two_small_requests():
@@ -87,20 +87,26 @@ def test_the_key_is_never_logged(caplog):
     assert "the-key" not in text + str(error.value)
 
 
-def test_ratings_of_a_movie_and_of_a_serie():
-    source, http_client = make_source(
-        search__movie={"results": [DUNE_1984, DUNE_2021]}, search__tv={"results": [FARGO]},
-        movie__42__release_dates={"results": [{"iso_3166_1": "FR", "release_dates": [{"certification": ""}, {"certification": "TP"}]},
-                                              {"iso_3166_1": "DE", "release_dates": [{"certification": "12"}]}, {"iso_3166_1": "IT", "release_dates": []}]},
-        tv__7__content_ratings={"results": [{"iso_3166_1": "DE", "rating": "16"}]})
+def test_the_age_comes_with_the_details_without_another_request():
+    ratings = {"results": [{"iso_3166_1": "FR", "release_dates": [{"certification": ""}, {"certification": "TP"}]}, {"iso_3166_1": "DE", "release_dates": []},
+                           {"iso_3166_1": "GB", "release_dates": [{"certification": "12A"}, {"certification": "15"}]}]}
+    movie = {"search__movie": {"results": [DUNE_2021]}, "movie__42": {"runtime": 155, "release_dates": ratings}}
 
-    assert source.find_ratings("Dune (2021)", 2021) == {"FR": ["TP"], "DE": ["12"], "IT": []}
-    assert len(http_client.requests) == 2
-    assert source.find_ratings("Fargo", None, serie=True) == {"DE": ["16"]}
+    source, http_client = make_source(("DE", "GB", "FR"), **movie)
+    metadata = source.search("Dune", 2021)
+    assert (metadata.age, metadata.duration_s) == ("15", 155 * 60)  # DE does not know, GB rated two versions
+    assert [query.get("append_to_response") for _path, query, _limiter in http_client.requests] == [None, "release_dates"]
+
+    assert make_source(("FR",), **movie)[0].search("Dune", 2021).age == "0"
+    assert make_source(("US",), **movie)[0].search("Dune", 2021).age == ""
+
+    serie, _ = make_source(("DE",), search__tv={"results": [FARGO]}, tv__7={"content_ratings": {"results": [{"iso_3166_1": "DE", "rating": "16"}]}})
+    assert serie.search("Fargo", serie=True).age == "16"
 
 
-def test_no_rating_of_a_movie_of_another_year():
-    source, http_client = make_source(search__movie={"results": [DUNE_1984]})
-    assert source.find_ratings("Dune", 2021) == {}
-    assert len(http_client.requests) == 1
-    assert make_source(search__movie={"results": []}, search__tv={"results": []})[0].find_ratings("Nothing") == {}
+@pytest.mark.parametrize("rating, age", [
+    ("12", "12"), ("12A", "12"), ("TP", "0"), ("0", "0"), (6, "6"), ("PG", "8"), ("PG-13", "13"), ("R", "17"), ("R18", "18"), ("TV-Y7", "7"), ("tv-ma", "17"),
+    ("NR", ""), ("", ""), (None, ""),
+])
+def test_age_from_rating(rating, age):
+    assert MetadataTMDb.age_from_rating(rating) == age

@@ -49,17 +49,12 @@ To see what the filters keep, load everything once and log the result (`*` marks
 `global.metadata_source` is `tmdb` (needs an API key), `imdb` (`uv sync --extra imdb`, not in the Docker image) or `null`. A title is searched once and kept `cache_expiration_seconds` (30 days). One without cover is searched again after
 `cache_miss_expiration_seconds` (1 day). When the source does not answer, the title is searched again after 1 hour.
 
-`global.age_countries` shows the minimum age after the title of the movies and series: `Shrek [6+]`, or `[?]` when it is unknown. Not set: not shown.
+`global.age_countries: ["DE", "GB", "FR"]` shows the minimum age after the title of the movies and series: `Shrek [6+]`. Not set: not shown.
 
-    age_countries: ["DE", "GB", "FR"]
-
-- It needs `metadata_source: "tmdb"`. The first country of the list that rated the title gives the age. Germany (0, 6, 12, 16, 18) is more
-  precise for children than France, where most movies are "TP" (0).
-- It is an advice, nothing is blocked, and TMDb can take a movie for another. To hide media from a user, use its
-  [rights](administration.md#rights-of-a-user).
-- The first search takes two or three small requests per title. The media are available meanwhile, with `[?]`. An unknown age is searched
-  again after 7 days.
-- Players keep their favourites when it is turned on or off.
+- TMDb gives the age of the first country of the list that rated the title. Germany (0, 6, 12, 16, 18) is more precise for children than
+  France, where most movies are "TP" (0). An Xtream Codes provider gives its own.
+- No request is made for it: a title without age is one whose source does not tell it. c411 does not.
+- What is already in the cache gets its age when it is searched again (`cache_expiration_seconds`).
 
 ## Refresh
 

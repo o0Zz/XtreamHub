@@ -163,7 +163,7 @@ def test_movie_metadata_comes_from_the_server():
         "movie_data": {"name": "Dune 2021", "container_extension": "mkv"},
         "info": {"name": "Dune", "cover_big": "http://cover/dune.jpg", "plot": "Arrakis.", "genre": "Science Fiction / Aventure, Inconnu",
                  "cast": "Timothée Chalamet, Zendaya", "director": "Denis Villeneuve", "releasedate": "2021-09-15", "rating": "8.1",
-                 "duration_secs": "9300", "backdrop_path": ["http://backdrop/dune.jpg"]},
+                 "duration_secs": "9300", "age": "", "mpaa_rating": "PG-13", "backdrop_path": ["http://backdrop/dune.jpg"]},
     }
     calls = []
 
@@ -184,6 +184,7 @@ def test_movie_metadata_comes_from_the_server():
     assert dune.director == "Denis Villeneuve"
     assert dune.release_date == datetime.datetime(2021, 9, 15)
     assert dune.duration_s == 9300
+    assert dune.age == "13"
     assert dune.backdrop_url == "http://backdrop/dune.jpg"
     assert dune.cover_url == "http://logo/dune.png"  # What the listing gave is kept
 

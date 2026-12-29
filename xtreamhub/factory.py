@@ -62,7 +62,8 @@ def build_metadata_source(config, http_client):
     # Imported on demand: cinemagoer is optional
     if config.global_.metadata_source == "tmdb":
         from .metadata.tmdb import MetadataTMDb
-        return MetadataTMDb(http_client, config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size)
+        return MetadataTMDb(http_client, config.tmdb.api_key, config.tmdb.language, config.tmdb.thumb_size, config.tmdb.backdrop_size,
+                            config.global_.age_countries)
     if config.global_.metadata_source == "imdb":
         try:
             from .metadata.imdb_ import MetadataImdb
@@ -70,14 +71,6 @@ def build_metadata_source(config, http_client):
         except ImportError:
             raise ConfigError("global.metadata_source: 'imdb' needs the optional dependency (uv sync --extra imdb)") from None
     return None
-
-
-def build_age_resolver(config, cache, http_client):
-    """config: AppConfig. None when the ages are not asked for."""
-    if not config.global_.age_countries:
-        return None
-    from .metadata.age import AgeResolver
-    return AgeResolver(cache, build_metadata_source(config, http_client), config.global_.age_countries)
 
 
 def build_torrent_client(config, verify_https: bool = True):

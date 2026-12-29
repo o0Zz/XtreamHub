@@ -8,16 +8,11 @@ from dataclasses import dataclass
 
 from ..filters import matches_all
 from ..media import MediaMetadata, MediaType
-from ..metadata.age import AgeSourceDown
 from ..utils.filenameparser import VIDEO_EXTENSIONS, FileNameParser
 from ..utils.stopwatch import Stopwatch
 from ..utils.threadstoppable import RefreshAborted, ThreadStoppable
 
 _LOGGER = logging.getLogger(__name__)
-
-
-# While the ages are searched, the ones that were found are published at this period
-AGES_PUBLICATION_SECONDS = 30
 
 
 class ProviderError(Exception):
@@ -87,11 +82,6 @@ class ProviderBase(ThreadStoppable):
         self.m_media_list = []
         self.m_media_list_lock = threading.Lock()
         self.m_last_attempt = None
-        self.m_age_resolver = None
-
-    def set_age_resolver(self, age_resolver) -> None:
-        """metadata.age.AgeResolver, None: the ages are not looked for. To call before start()."""
-        self.m_age_resolver = age_resolver
 
     def get_name(self):
         return self.m_name
@@ -131,14 +121,6 @@ class ProviderBase(ThreadStoppable):
             with self.m_media_list_lock:
                 self.m_last_attempt = RefreshAttempt(started, time.monotonic(), ok)
 
-            if ok:
-                try:
-                    self.find_ages()
-                except RefreshAborted:
-                    pass  # Stopping
-                except Exception:
-                    _LOGGER.exception(f"{self.m_name}: Exception while looking for the ages")
-
             self.sleep_until_refresh(self.m_refresh_period_seconds, ok)
 
     def refresh(self) -> None:
@@ -152,7 +134,6 @@ class ProviderBase(ThreadStoppable):
         watch.lap("filters")
 
         self.__resolve_metadata(media_list)
-        self.__set_known_ages(media_list)
         watch.lap("metadata")
 
         with self.m_media_list_lock:
@@ -160,47 +141,6 @@ class ProviderBase(ThreadStoppable):
 
         _LOGGER.info(f"{self.m_name}: {len(media_list)} media kept out of {len(loaded)}, loaded in {watch}")
 
-        self.__notify()
-
-    def __set_known_ages(self, media_list) -> None:
-        if self.m_age_resolver is not None:
-            for media in media_list:
-                if media.get_type() != MediaType.Live:
-                    media.get_metadata().age = self.m_age_resolver.get_cached(media) or ""
-
-    def find_ages(self, publication_seconds: float = AGES_PUBLICATION_SECONDS) -> None:
-        """Search the ages that are not known yet. Done once the media are published: the first time takes minutes."""
-        if self.m_age_resolver is None:
-            return
-
-        watch = Stopwatch()
-        found = 0
-        unpublished = False
-        published = time.monotonic()
-        for media in self.get_media_list():
-            self._check_not_stopped()
-            if media.get_type() == MediaType.Live or media.get_metadata().age:
-                continue
-            try:
-                age = self.m_age_resolver.find(media, serie=media.get_type() == MediaType.Serie)
-            except AgeSourceDown:
-                _LOGGER.error(f"{self.m_name}: the source of the ages does not answer, tried again at the next refresh")
-                break
-            if age:
-                media.get_metadata().age = age
-                found += 1
-                unpublished = True
-            if unpublished and time.monotonic() - published >= publication_seconds:
-                self.__notify()
-                unpublished = False
-                published = time.monotonic()
-
-        if unpublished:
-            self.__notify()
-        if found:
-            _LOGGER.info(f"{self.m_name}: {found} ages found in {watch}")
-
-    def __notify(self) -> None:
         if self.m_onrefresh_done_cb is not None:
             self.m_onrefresh_done_cb(self)
 
