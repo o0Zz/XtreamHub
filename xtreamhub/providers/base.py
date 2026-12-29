@@ -158,8 +158,6 @@ class ProviderBase(ThreadStoppable):
 
             if media.get_type() == MediaType.Live:
                 continue  # A channel has no cover / synopsis to look for
-            if not self._needs_metadata(media):
-                continue
 
             media.update_metadata(self.m_metadata_resolver.resolve(media, self._lookup_metadata, self.m_name))
 
@@ -167,10 +165,6 @@ class ProviderBase(ThreadStoppable):
     def _reload(self) -> list:
         """Read the source and return all its media. Raise ProviderError when the source cannot be read."""
         raise NotImplementedError("Must be implemented by Subclasses !")
-
-    def _needs_metadata(self, media) -> bool:
-        """False when the source already knows enough about `media`: the metadata resolver is then not asked."""
-        return True
 
     def _lookup_metadata(self, media):
         """Ask the source what it knows about one media (MediaMetadata), None when it knows nothing more.

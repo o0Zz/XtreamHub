@@ -44,7 +44,7 @@ class ProviderC411(ProviderBase):
         uri: address of the site, e.g. https://c411.org
         api_key: key created on <uri>/user/integrations, scope "Torznab/RSS (lecture)".
         query: parameters of GET /api/torrents (category, sortBy, perPage...), on top of DEFAULT_QUERY.
-        metadata_resolver: only asked for the media the site gives no poster for.
+        metadata_resolver: gives what the site does not, like the age. What the site gives is kept.
         downloader: torrent.downloader.TorrentDownloader, playing a media then sends its torrent to the torrent client.
             None: playing a media opens the page of its torrent.
         pages: how many pages of the listing are read.
@@ -58,10 +58,6 @@ class ProviderC411(ProviderBase):
         self.m_downloader = downloader
         self.m_pages = pages
         ProviderBase.__init__(self, name, filters, metadata_resolver, refresh_period_seconds, onrefresh_done_cb)
-
-    def _needs_metadata(self, media) -> bool:
-        # The site gives what it found on TMDb: another source is only worth asking when it found nothing
-        return not media.get_metadata().cover_url
 
     def __load_page(self, page: int) -> tuple[list, int]:
         """Returns the torrents of a page of the listing, and how many pages there are."""

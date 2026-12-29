@@ -50,7 +50,7 @@ To see what the filters keep, load everything once and log the result (`*` marks
 `cache_miss_expiration_seconds` (1 day). When the source does not answer, the title is searched again after 1 hour.
 
 The minimum age follows the title of the movies and series when the source gives it: `Shrek [0+]`, `Dune [12+]`. TMDb and the Xtream Codes
-providers may give it, c411 does not. A title without age is one whose age is unknown.
+providers may give it. A title without age is one whose age is unknown.
 
 ## Refresh
 

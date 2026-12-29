@@ -35,7 +35,7 @@ class PosterResolver:
 
     def resolve(self, media, provider_lookup=None, provider_name=None):
         self.asked.append(media.get_metadata().title)
-        return MediaMetadata(cover_url="https://tmdb/found.jpg")
+        return MediaMetadata(cover_url="https://tmdb/found.jpg", age="6")
 
 
 def test_one_request_with_the_key_in_a_header_and_the_configured_query():
@@ -154,7 +154,7 @@ def test_homonyms_without_a_year_are_all_kept():
     assert len(provider.get_media_list()) == 2
 
 
-def test_the_metadata_resolver_is_only_asked_for_a_media_without_poster():
+def test_the_metadata_source_completes_what_the_site_gives():
     no_poster = torrent("Rare.Movie", title="Rare Movie")
     no_poster["posterUrl"] = None
     resolver = PosterResolver()
@@ -162,9 +162,10 @@ def test_the_metadata_resolver_is_only_asked_for_a_media_without_poster():
 
     provider.refresh()
 
-    assert resolver.asked == ["Rare Movie"]
-    assert [media.get_metadata().cover_url for media in provider.get_media_list()] == [
-        "https://image.tmdb.org/t/p/w500/Michael.jpg", "https://tmdb/found.jpg"]
+    assert resolver.asked == ["Michael", "Rare Movie"]
+    metadata = [media.get_metadata() for media in provider.get_media_list()]
+    assert [item.cover_url for item in metadata] == ["https://image.tmdb.org/t/p/w500/Michael.jpg", "https://tmdb/found.jpg"]  # The one of the site is kept
+    assert [item.age for item in metadata] == ["6", "6"]
 
 
 def test_an_unreadable_torrent_does_not_prevent_the_others():
