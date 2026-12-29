@@ -220,14 +220,15 @@ class TorrentStream(IXTreamCodeStream):
     The choice is made when a player opens the stream, never before: it costs requests.
     """
 
-    def __init__(self, find_file, message_stream: IXTreamCodeStream):
-        """find_file: callable returning the stream of the file, None when there is none."""
+    def __init__(self, uri: str, find_file, message_stream: IXTreamCodeStream):
+        """uri: names the torrent, whatever is played for it. find_file: callable returning the stream of the file, None when there is none."""
+        self.m_uri = uri
         self.m_find_file = find_file
         self.m_message_stream = message_stream
         self.m_stream = message_stream  # The one that is played
 
     def clone(self) -> "TorrentStream":
-        return TorrentStream(self.m_find_file, self.m_message_stream.clone())
+        return TorrentStream(self.m_uri, self.m_find_file, self.m_message_stream.clone())
 
     def open(self, http_req_path: str, http_req_headers: dict) -> bool:
         self.m_stream = self.m_find_file() or self.m_message_stream
@@ -243,10 +244,10 @@ class TorrentStream(IXTreamCodeStream):
         return self.m_message_stream.is_available()
 
     def get_uri(self) -> str:
-        return self.m_stream.get_uri()
+        return self.m_uri
 
     def set_uri(self, uri: str) -> None:
-        self.m_stream.set_uri(uri)
+        self.m_uri = uri
 
     def is_opened(self) -> bool:
         return self.m_stream.is_opened()

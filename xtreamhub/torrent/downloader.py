@@ -125,7 +125,8 @@ class TorrentDownloader:
 
     def stream(self, title: str, infohash: str, torrent_url: str, limiter=None) -> TorrentStream:
         """The stream of a media that can be downloaded: the file when it can be read, else message_stream()."""
-        return TorrentStream(lambda: self.find_file(infohash, torrent_url, limiter), self.message_stream(title, infohash, torrent_url, limiter))
+        return TorrentStream(f"torrent://{infohash}", lambda: self.find_file(infohash, torrent_url, limiter),
+                             self.message_stream(title, infohash, torrent_url, limiter))
 
     def find_file(self, infohash: str, torrent_url: str, limiter=None):
         """The stream of the file of this torrent: complete, or being downloaded (the torrent is sent when it has to be).
@@ -180,6 +181,7 @@ class TorrentDownloader:
         for path in file.paths if file is not None else ():
             # The size: a file being moved is there twice
             if os.path.isfile(path) and os.path.getsize(path) == file.size and os.access(path, os.R_OK):
+                _LOGGER.info(f"Download of {infohash}: finished, playing '{path}'")
                 return XTreamCodeFileSystemStream(path)
         return None
 

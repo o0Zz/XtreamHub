@@ -181,7 +181,7 @@ class RecordingDownloader:
 
     def stream(self, title, infohash, torrent_url, limiter=None):
         self.streams.append((title, infohash, torrent_url))
-        return FakeStream(uri=f"livemessage://download-{infohash}")
+        return FakeStream(uri=f"torrent://{infohash}")
 
 
 def test_with_a_downloader_playing_a_media_downloads_its_torrent():
@@ -192,7 +192,7 @@ def test_with_a_downloader_playing_a_media_downloads_its_torrent():
     provider.refresh()
 
     [media] = provider.get_media_list()
-    assert media.get_uri() == "livemessage://download-" + "f" * 40
+    assert media.get_uri() == "torrent://" + "f" * 40
     assert media.get_metadata().extension == "mp4"
     assert downloader.streams == [("Michael", "f" * 40, "https://c411.org/api?t=get&id=" + "f" * 40 + "&apikey=the-key")]
 

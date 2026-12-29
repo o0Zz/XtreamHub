@@ -80,6 +80,7 @@ def test_a_file_of_the_library_is_played_and_nothing_is_sent(library):
     published = downloader.stream("Michael", "abc", TORRENT_URL)
     assert not published.is_open_harmless()
     assert not library.asked and not http_client.requests  # Nothing before it is played
+    assert published.get_uri() == "torrent://abc"  # What the log shows, whatever is played
 
     for _ in range(2):
         stream = published.clone()
@@ -88,6 +89,7 @@ def test_a_file_of_the_library_is_played_and_nothing_is_sent(library):
         assert stream.get_http_headers()["content-range"] == "bytes 2-5/10"
         assert stream.read_chunk(100) == b"2345"
         assert stream.is_end_of_stream()
+        assert stream.get_uri() == "torrent://abc"
         stream.close()
 
     assert not client.added
@@ -145,7 +147,7 @@ def test_an_unavailable_torrent_file_is_told_by_the_video(library):
 def test_the_video_is_played_when_there_is_no_file(tmp_path):
     path = tmp_path / "message.mp4"
     path.write_bytes(b"message")
-    stream = TorrentStream(lambda: None, XTreamCodeFileSystemStream(str(path))).clone()
+    stream = TorrentStream("torrent://abc", lambda: None, XTreamCodeFileSystemStream(str(path))).clone()
 
     assert stream.open("/", {})
     assert stream.read_chunk(100) == b"message"
