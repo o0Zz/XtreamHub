@@ -49,8 +49,8 @@ To see what the filters keep, load everything once and log the result (`*` marks
 `global.metadata_source` is `tmdb` (needs an API key), `imdb` (`uv sync --extra imdb`, not in the Docker image) or `null`. A title is searched once and kept `cache_expiration_seconds` (30 days). One without cover is searched again after
 `cache_miss_expiration_seconds` (1 day). When the source does not answer, the title is searched again after 1 hour.
 
-The minimum age follows the title of the movies and series when the source gives it: `Shrek [0+]`, `Dune [12+]`. TMDb and the Xtream Codes
-providers may give it. A title without age is one whose age is unknown.
+The minimum age advised comes from the provider, else from TMDb. It is sent to the player in the field `age` of the movies and series
+(`"12"`, `"0"` for everybody, empty when it is unknown), in the lists too. It is up to the player to show it.
 
 ## Refresh
 

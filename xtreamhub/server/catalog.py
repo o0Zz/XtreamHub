@@ -6,7 +6,7 @@ client never sees a half built catalog.
 import logging
 import zlib
 
-from xtreamcodeserver.entry.entry import XTREAMCODE_ID_MAX_VALUE, XTreamCodeEntry
+from xtreamcodeserver.entry.entry import XTREAMCODE_ID_MAX_VALUE
 
 from xtreamcodeserver import (
     XTreamCodeCategory,
@@ -32,11 +32,6 @@ _XTREAMCODE_TYPE = {
 }
 
 
-def _with_age(name: str, metadata) -> str:
-    """The age goes last: players sort by name."""
-    return f"{name} [{metadata.age}+]" if metadata.age else name
-
-
 def build_live(media) -> XTreamCodeLive:
     metadata = media.get_metadata()
     return XTreamCodeLive(name=metadata.filename,
@@ -47,9 +42,7 @@ def build_live(media) -> XTreamCodeLive:
 
 def build_vod(media) -> XTreamCodeVod:
     metadata = media.get_metadata()
-    vod = XTreamCodeVod(name=_with_age(metadata.filename, metadata),
-                        # Without the age: players keep their favourites by id
-                        vod_id=XTreamCodeEntry(metadata.filename, XTreamCodeType.VOD).get_entry_id(),
+    vod = XTreamCodeVod(name=metadata.filename,
                         extension=metadata.extension,
                         stream=media.get_stream(),
                         cover_url=metadata.cover_url,
@@ -93,9 +86,8 @@ def _add_serie_episode(category: XTreamCodeCategory, media) -> None:
 
     episode = build_episode(media)  # Built first: nothing is added to the category when the episode is invalid
 
-    serie = XTreamCodeSerie(name=_with_age(metadata.title, metadata),
-                            serie_id=XTreamCodeSerie(metadata.title).get_entry_id(),  # Without the age, as a movie
-                            cover_url=metadata.cover_url, description=metadata.description)
+    serie = XTreamCodeSerie(name=metadata.title, cover_url=metadata.cover_url, description=metadata.description)
+    serie.set_age(metadata.age)
     if serie not in category:
         category.add_entry(serie)
     serie = category[serie]

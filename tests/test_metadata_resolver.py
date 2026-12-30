@@ -120,14 +120,26 @@ def test_provider_is_asked_first_and_online_source_fills_the_gaps():
     assert found.rate == 8.0
 
 
-def test_online_source_is_not_asked_when_provider_gives_a_cover():
+def test_online_source_is_not_asked_when_provider_gives_a_cover_and_an_age():
     parser = FakeParser(online())
     resolver = MetadataResolver({}, parser)
 
-    found = resolver.resolve(movie(), provider_lookup=lambda media: MediaMetadata(cover_url="http://provider/cover.jpg"))
+    found = resolver.resolve(movie(), provider_lookup=lambda media: MediaMetadata(cover_url="http://provider/cover.jpg", age="0"))
 
     assert found.cover_url == "http://provider/cover.jpg"
     assert parser.calls == []
+
+
+def test_online_source_gives_the_age_the_provider_does_not_know():
+    result = online()
+    result.age = "12"
+    parser = FakeParser(result)
+    resolver = MetadataResolver({}, parser)
+
+    for _ in range(2):
+        found = resolver.resolve(movie(), provider_lookup=lambda media: MediaMetadata(cover_url="http://provider/cover.jpg"))
+        assert (found.cover_url, found.age) == ("http://provider/cover.jpg", "12")
+    assert len(parser.calls) == 1
 
 
 def test_failing_sources_never_raise_and_are_retried_after_the_miss_delay():

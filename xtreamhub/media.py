@@ -130,7 +130,10 @@ class MediaMetadata:
         return values
 
     def update(self, other: "MediaMetadata") -> None:
-        """Fill the unknown fields with the ones `other` knows. A known field is never replaced."""
+        """Fill the unknown fields with the ones `other` knows. A known field is never replaced,
+        but a release date made from the year of a name (January 1st) by the full date of the same year."""
+        if self.release_date and other.year == self.year and (self.release_date.month, self.release_date.day) == (1, 1):
+            self.release_date = other.release_date
         for f in dataclasses.fields(self):
             value = getattr(other, f.name)
             if value and not getattr(self, f.name):

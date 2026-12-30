@@ -20,6 +20,7 @@ flowchart LR
 
 1. A **provider** (`providers/`) reads its source and returns a list of `MediaBase`: a stream, a type and a `MediaMetadata`.
 2. The **metadata resolver** (`metadata/`) completes each movie or serie: cache first, then the provider, then the online source.
+   The online source is spared when the provider gave both a cover and an age.
 3. A **group** (`groups/`) keeps the media it wants (`filters.py`) and orders them (`orders.py`).
 4. The **catalog** (`server/catalog.py`) turns the groups into the categories and entries of the library.
 5. The **library** [xtreamcodeserver](https://github.com/o0Zz/xtreamcodeserver), a git submodule, answers the players.

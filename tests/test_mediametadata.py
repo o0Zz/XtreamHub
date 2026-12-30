@@ -38,3 +38,14 @@ def test_dict_round_trip():
     assert copy.year == 2024
     assert copy.is_serie()
     assert copy.extension == ".mkv"
+
+
+def test_a_full_release_date_replaces_the_year_of_a_name_only():
+    full = MediaMetadata(release_date=datetime.datetime(2021, 9, 15))
+    for known, expected in ((datetime.datetime(2021, 1, 1), full.release_date), (datetime.datetime(2020, 1, 1), datetime.datetime(2020, 1, 1)),
+                            (datetime.datetime(2021, 5, 3), datetime.datetime(2021, 5, 3)), (None, full.release_date)):
+        metadata = MediaMetadata(release_date=known)
+        metadata.update(full)
+        assert metadata.release_date == expected
+        metadata.update(MediaMetadata())
+        assert metadata.release_date == expected

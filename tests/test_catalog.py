@@ -1,5 +1,6 @@
 import datetime
 
+import pytest
 from xtreamhub.server import catalog
 from xtreamhub.epg.model import XMLTV_EPGChannel, XMLTV_EPGProgramme
 from xtreamhub.media import MediaType
@@ -89,7 +90,7 @@ def test_movie_fields():
     categories, _ = catalog.build_categories([FakeGroup([media], "Movies")])
     vod = by_name(categories)["Movies"].get_entries()[0]
 
-    assert vod.get_name() == "Film 2020.mkv [12+]"
+    assert vod.get_name() == "Film 2020.mkv"
     assert vod.get_container_extension() == "mkv"
     assert vod.get_stream() is media.get_stream()
     assert vod.get_cover_url() == "http://cover"
@@ -158,15 +159,15 @@ def test_epg_channels():
     assert epg_channels[0].get_channel_id() == "tf1.fr"
 
 
-def test_the_age_is_shown_when_known_and_never_changes_the_ids():
-    def publish(age):
-        medias = [make_media("Shrek", age=age), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1, age=age)]
-        categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")])
-        entries = [entry for category in categories.values() for entry in category.get_entries()]
-        # The ids the library gives to these names
-        assert [entry.get_entry_id() for entry in entries] == [XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id(), XTreamCodeSerie("Serie").get_entry_id()]
-        return [entry.get_name() for entry in entries]
+@pytest.mark.parametrize("age", ["12", "0", ""])
+def test_the_age_is_given_in_the_lists_and_the_details_and_not_in_the_names(age):
+    medias = [make_media("Shrek", age=age), make_media("s.S01E01.mkv", MediaType.Serie, title="Serie", season=1, episode=1, age=age)]
+    categories, _ = catalog.build_categories([FakeGroup(medias, "Kids")])
+    vod, serie = [entry for category in categories.values() for entry in category.get_entries()]
 
-    assert publish("6") == ["Shrek [6+]", "Serie [6+]"]
-    assert publish("0") == ["Shrek [0+]", "Serie [0+]"]
-    assert publish("") == ["Shrek", "Serie"]
+    assert (vod.get_name(), serie.get_name()) == ("Shrek", "Serie")
+    assert vod.get_streams_json()["age"] == vod.get_info_json()["info"]["age"] == age
+    assert serie.get_serie_json()["age"] == serie.get_serie_info_json()["info"]["age"] == age
+    # The ids the library gives to these names: players keep their favourites
+    assert vod.get_entry_id() == XTreamCodeVod("Shrek", "mkv", FakeStream()).get_entry_id()
+    assert serie.get_entry_id() == XTreamCodeSerie("Serie").get_entry_id()

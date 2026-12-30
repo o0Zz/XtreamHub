@@ -203,8 +203,11 @@ class ProviderXTreamCode(ProviderBase):
             try:
                 name = stream["name"]
                 extension = stream["container_extension"]
-                metadata = MediaMetadata(filename=name, title=FileNameParser(name).title, cover_url=stream.get("stream_icon"),
+                name_info = FileNameParser(name)
+                metadata = MediaMetadata(filename=name, title=name_info.title, cover_url=stream.get("stream_icon"),
                                          category=categories.get(str(stream.get("category_id")), ""))
+                if name_info.year:  # "Dune (2021)": the online source finds nothing without it
+                    metadata.release_date = datetime.datetime(name_info.year, 1, 1)
                 metadata.set_extension(extension)
                 metadata.set_rate(stream.get("rating"))
                 metadata.added_timestamp = stream.get("added") or 0

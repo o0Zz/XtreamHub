@@ -68,9 +68,9 @@ class MetadataResolver:
         found = MediaMetadata()
         failed = skipped = False
         for name, source in ((provider_name, provider_lookup), ("online source", self.__search_online)):
-            # A source that gave a cover gave everything it had: the next ones are spared.
+            # A source that gave a cover and an age gave everything it had: the next ones are spared. Few providers know the age.
             # The cover the media already has (logo of a playlist) does not count: rate, genres and synopsis are still wanted.
-            if source is None or found.cover_url:
+            if source is None or (found.cover_url and found.age):
                 continue
 
             state = self.m_failing_sources.setdefault(name, _FailingSource())

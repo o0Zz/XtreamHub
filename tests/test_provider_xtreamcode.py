@@ -158,6 +158,13 @@ def test_special_characters_in_credentials_are_encoded():
     assert by_filename(provider)["Dune 2021"].get_uri() == f"{URI}/movie/b%26b/p%2Fss%20word/30.mkv"
 
 
+def test_the_year_of_the_name_is_known():
+    provider, _ = make_provider("api")
+    provider.refresh()
+    medias = by_filename(provider)
+    assert (medias["Dune 2021"].get_metadata().year, medias["Unknown category"].get_metadata().year) == (2021, 0)
+
+
 def test_movie_metadata_comes_from_the_server():
     vod_info = {
         "movie_data": {"name": "Dune 2021", "container_extension": "mkv"},
