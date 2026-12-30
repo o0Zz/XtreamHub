@@ -96,7 +96,21 @@ def test_movie_fields():
     assert vod.get_cover_url() == "http://cover"
     info = vod.get_info_json()["info"]
     assert info["age"] == "12"
-    assert info["genre"] == "Comedy, Sci-fi" or "Comedy" in str(info)
+    assert info["genre"] == "Comedy, Sci-fi"
+    listed = vod.get_streams_json()
+    assert (listed["age"], listed["genre"], listed["releasedate"], listed["duration_secs"]) == ("12", "Comedy, Sci-fi", "2020-05-17", "5400")
+
+
+def test_serie_fields():
+    episodes = [make_media(f"s.S01E0{number}.mkv", MediaType.Serie, title="Serie", season=1, episode=number, rate=8, genres=["comedy"], director="Someone",
+                           actors=["A", "B"], release_date=datetime.datetime(2020, 5, 17), age="6") for number in (1, 2)]
+    categories, _ = catalog.build_categories([FakeGroup(episodes, "Series")])
+
+    [serie] = by_name(categories)["Series"].get_entries()
+    listed = serie.get_serie_json()
+    assert {key: listed[key] for key in ("genre", "rating", "releaseDate", "director", "cast", "age")} == {
+        "genre": "Comedy", "rating": "8.0", "releaseDate": "2020-05-17", "director": "Someone", "cast": "A, B", "age": "6"}
+    assert len(serie.get_all_episodes()) == 2
 
 
 def test_live_fields():

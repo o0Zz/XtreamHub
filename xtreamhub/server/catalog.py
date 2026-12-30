@@ -87,8 +87,13 @@ def _add_serie_episode(category: XTreamCodeCategory, media) -> None:
     episode = build_episode(media)  # Built first: nothing is added to the category when the episode is invalid
 
     serie = XTreamCodeSerie(name=metadata.title, cover_url=metadata.cover_url, description=metadata.description)
-    serie.set_age(metadata.age)
     if serie not in category:
+        serie.set_rate(metadata.rate)
+        serie.set_release_date(metadata.release_date)
+        serie.set_director(metadata.director)
+        serie.set_actors(metadata.actors)
+        serie.set_genres(metadata.genres_str)
+        serie.set_age(metadata.age)
         category.add_entry(serie)
     serie = category[serie]
 
