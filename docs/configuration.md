@@ -51,6 +51,7 @@ To see what the filters keep, load everything once and log the result (`*` marks
 
 The minimum age advised comes from the provider, else from TMDb. It is sent to the player in the field `age` of the movies and series
 (`"12"`, `"0"` for everybody, empty when it is unknown), in the lists too. It is up to the player to show it.
+A movie from 18 is also flagged `is_adult`: some players then hide it or ask for a code.
 The list of the movies also has their `genre`, `releasedate` and `duration_secs`, for the players that sort and filter with them.
 
 ## Refresh
