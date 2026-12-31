@@ -105,6 +105,8 @@ Background requests go through `HTTPClient`, streams through `limit_stream()`: b
 - Files answer byte ranges. HTTP streams are relayed as they come, and a live one that drops is opened again.
 - An HLS playlist is rewritten: its links become `/proxy/<user>/<password>/<token>/<file>`. The token stands for the upstream address, which
   holds the credentials of the provider. An address chosen by a client is never fetched.
+- The servers behind the load balancer of a provider are not at the same time of a channel. A channel stays on the server it was sent to,
+  for HLS and for .ts, until this server fails or nobody asked the channel for one minute.
 - `max_connections` counts the media a user plays, not the connections the player opens for one of them.
 - The "Refresh" movie and the c411 downloads are `LiveMessageStream`: ffmpeg draws a text that is updated while it plays.
 - A c411 media is a `TorrentStream`. When it is opened, it plays the first of these: the finished file of the torrent client, the file of a
